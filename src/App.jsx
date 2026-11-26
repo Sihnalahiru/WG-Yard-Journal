@@ -1,4 +1,143 @@
 import React, { useState, useEffect, useRef, Component } from 'react';
+import {
+  LayoutDashboard,
+  Plus,
+  Send,
+  Users,
+  Settings,
+  Search,
+  Download,
+  Upload,
+  Trash2,
+  Lock,
+  Unlock,
+  Check,
+  CheckCircle2,
+  X,
+  Eye,
+  Pencil,
+  Clock,
+  AlertTriangle,
+  Camera,
+  Truck,
+  Shield,
+  Bike,
+  Car,
+  Building2,
+  FileText,
+  ChevronRight,
+  ChevronLeft,
+  ArrowUpDown,
+  Image as ImageIcon,
+  Phone,
+  CreditCard,
+  RefreshCw,
+  Menu,
+  Database,
+  MessageSquare
+} from 'lucide-react';
+import YardChatbot from './components/YardChatbot.jsx';
+import DashboardVisualizations from './components/DashboardVisualizations.jsx';
+import yardOperationsHero from './assets/images/yard_operations_hero_1795669797040.jpg';
+import vehicleIntakeInspect from './assets/images/vehicle_intake_inspect_1795669797766.jpg';
+import yardFileDispatch from './assets/images/yard_file_dispatch_1795669797958.jpg';
+import seizerVaultRegistry from './assets/images/seizer_vault_registry_1795669798456.jpg';
+import vaultBackupArchive from './assets/images/vault_backup_archive_1795669877134.jpg';
+import {
+  COMPANY_LOGO,
+  CAR_IMG,
+  LORRY_IMG,
+  BIKE_IMG,
+  THREE_WHEELER_IMG,
+  BRANCHES_LIST,
+  INITIAL_SEIZERS,
+  INITIAL_RECORDS,
+  normalizeRecord,
+  getPendingSubOptionsCount,
+  getOrderExpiryInfo
+} from './data/initialData.js';
+import {
+  readLocalStorageJSON,
+  loadCollection,
+  persistCollection,
+  idbClear,
+  compressImageFile
+} from './storage.js';
+
+const LS_KEYS = {
+  records: 'wgYard_final_red_v35',
+  seizers: 'wg_persistent_seizers_vault_v35',
+  yardFiles: 'wgYardFiles_final_red_v35'
+};
+
+const IDB_KEYS = {
+  records: 'records_v35',
+  seizers: 'seizers_v35',
+  yardFiles: 'yardFiles_v35'
+};
+
+const DEFAULT_FORM_DATA = {
+  contractNo: '',
+  clientName: '',
+  vehicleNo: '',
+  serialNo: '',
+  seizerName: '',
+  seizerID: '',
+  seizedDate: '',
+  actionType: 'Seized',
+  chargeType: 'Seizing Charge',
+  handOverBy: '',
+  handOverDate: '',
+  vehicleCondition: '',
+  releaseType: '',
+  vehicleType: 'Motorcycle',
+  orderPrintDate: '',
+  orderIssuedDate: '',
+  seizerSpecialApprove: false,
+  seizerPaymentReleaseDate: '',
+  reprocessRequest: 'Pending',
+  hNumber: '',
+  yardLocation: 'Kurunegala Yard',
+  recoveryOfficer: '',
+  handOverBranch: '',
+  orderCancelDate: '',
+  informToSeizer: false,
+  yardDate: '',
+  specialTerminationCase: false,
+  chargeAmount: '',
+  seizerFee: '',
+  isSold: 'No',
+  soldAmount: '',
+  currentBalance: '',
+  clientPaid: 'No',
+  seizerPaymentStatus: 'Pending',
+  docsMTA6: false,
+  docsID: false,
+  docsHForm: false,
+  docsLetter: false,
+  docsInventory: false
+};
+
+const DOC_OPTIONS = [
+  ['docsMTA6', 'MTA6'],
+  ['docsID', 'ID Copy'],
+  ['docsHForm', 'HFORM'],
+  ['docsLetter', 'Client Hand Over Letter'],
+  ['docsInventory', 'Inventory']
+];
+
+const parseDocsList = (docsString = '') => {
+  const parts = String(docsString)
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+  return new Set(parts);
+};
+
+const formatCurrency = (val) => {
+  const num = parseFloat(String(val || '0').replace(/,/g, ''));
+  return isNaN(num) ? '0' : num.toLocaleString();
+};
 
 // --- Error Boundary ---
 class ErrorBoundary extends Component {
@@ -10,26 +149,26 @@ class ErrorBoundary extends Component {
     return { hasError: true, error };
   }
   componentDidCatch(error, errorInfo) {
-    console.error("Application Runtime Error:", error, errorInfo);
+    console.error('Application Runtime Error:', error, errorInfo);
   }
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 text-center font-sans">
-          <div className="bg-white p-8 rounded-3xl shadow-xl max-w-md w-full border border-slate-200">
-            <div className="w-16 h-16 bg-red-100 text-red-600 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
-              !
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 text-center">
+          <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full border border-slate-200">
+            <div className="w-12 h-12 bg-rose-50 text-rose-700 rounded-xl flex items-center justify-center mx-auto mb-4">
+              <AlertTriangle className="w-6 h-6" />
             </div>
-            <h2 className="text-xl font-bold text-slate-800 mb-2">System Notice</h2>
+            <h2 className="text-lg font-bold text-slate-900 mb-2">System Notice</h2>
             <p className="text-sm text-slate-600 mb-3">
-              The application encountered an error while loading. Your saved journal data has not been cleared.
+              The application encountered an unexpected error. Your saved journal data has not been cleared.
             </p>
-            <pre className="mb-5 max-h-36 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-100 p-3 text-left text-xs text-rose-700">
+            <pre className="mb-5 max-h-36 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-slate-100 p-3 text-left text-xs text-rose-700 font-mono">
               {this.state.error?.message || 'Unknown application error'}
             </pre>
             <button
               onClick={() => window.location.reload()}
-              className="w-full py-3 bg-[#8B0000] text-white font-bold rounded-xl shadow-lg hover:bg-[#700000] transition-all"
+              className="w-full py-2.5 bg-[#8B151B] text-white font-semibold rounded-xl hover:bg-[#700f14] transition-colors text-sm"
             >
               Reload Application
             </button>
@@ -41,303 +180,145 @@ class ErrorBoundary extends Component {
   }
 }
 
-// --- Reliable SVG Icons (Zero Dependency) ---
-const Icon = ({ name, className = "w-5 h-5" }) => {
-  const icons = {
-    dashboard: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />,
-    plus: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />,
-    send: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />,
-    users: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />,
-    settings: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />,
-    search: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />,
-    download: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />,
-    upload: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />,
-    trash: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />,
-    lock: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />,
-    check: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />,
-    close: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />,
-    eye: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />,
-    edit: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />,
-    clock: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />,
-    alert: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />,
-    camera: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />,
-    truck: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0zM13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h2" />,
-    shield: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />,
-    bike: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 16a3 3 0 100-6 3 3 0 000 6zm14 0a3 3 0 100-6 3 3 0 000 6zm-7-4l2-4h3m-5 4l-3-4H6" />,
-    car: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 17a2 2 0 11-4 0 2 2 0 014 0zm12 0a2 2 0 11-4 0 2 2 0 014 0zM4 11l2-4h12l2 4M4 11h16M4 11v6h2m12 0h2v-6" />
-  };
-  return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      {icons[name] || icons.dashboard}
-    </svg>
-  );
-};
-
-const getAssetUrl = (fileName) => {
-  const base = import.meta.env?.BASE_URL || './';
-  return `${base.endsWith('/') ? base : base + '/'}${fileName}`;
-};
-
-const COMPANY_LOGO = getAssetUrl('Compnay Logo.jpg');
-const CAR_IMG = getAssetUrl('Car.jpg');
-const LORRY_IMG = getAssetUrl('Lorry.jpg');
-const BIKE_IMG = getAssetUrl('Motocycle.png');
-const THREE_WHEELER_IMG = getAssetUrl('Three-wheeler.png');
-
-// 129 Branches List
-const BRANCHES_LIST = [
-  "Ambalangoda", "Ampara", "Anuradhapura", "Ahangama", "Akkaraipattu", "Akuressa", "Alawwa", "Ambalantota",
-  "Aralaganwila", "Avissawella", "Badulla", "Balangoda", "Bandarawela", "Batticaloa", "Beliatta",
-  "Benthota", "Bible", "Boralesgamuwa", "Chavakachcheri", "Chilaw", "Chunnakam", "Colombo",
-  "Dambulla", "Dehiattakandiya", "Dehiwala", "Deniyaya", "Digana", "Divulapitiya", "Diyatalawa",
-  "Dompe", "Elpitiya", "Embilipitiya", "Eppawala", "Galenbindunuwewa", "Galewela", "Galle",
-  "Gampaha", "Gampola", "Ganemulla", "Giriulla", "Godakawela", "Habarana", "Hambantota", "Hanwella",
-  "Hatton", "Hikkaduwa", "Hingurakgoda", "Homagama", "Horana", "Ja-Ela", "Jaffna", "Kadawatha",
-  "Kaduwela", "Kahawatta", "Kalmunai", "Kalutara", "Kamburupitiya", "Kandy", "Karapitiya", "Katugastota",
-  "Katunayake", "Kegalle", "Kekirawa", "Kilinochchi", "Kiribathgoda", "Kirinda", "Kuliyapitiya", "Kurunegala",
-  "Kuruwita", "Maharagama", "Mahiyanganaya", "Maho", "Malabe", "Mannar", "Marawila", "Matale",
-  "Matara", "Mathugama", "Mawanella", "Medawachchiya", "Minuwangoda", "Mirigama", "Monaragala", "Moratuwa",
-  "Mullaitivu", "Narammala", "Nawalapitiya", "Negombo", "Nelliady", "Nikaweratiya", "Nittambuwa", "Nuwara Eliya",
-  "Padaviya", "Panadura", "Pannala", "Pelmadulla", "Peradeniya", "Pilimathalawa", "Piliyandala", "Polonnaruwa",
-  "Puttalam", "Radawana", "Ragama", "Rajagiriya", "Rakwana", "Ranala", "Ratnapura", "Ruwanwella",
-  "Seeduwa", "Sigiriya", "Tangalle", "Thambuttegama", "Thanamalwila", "Thihariya", "Trincomalee", "Udugama",
-  "Udugampola", "Valachchenai", "Vavuniya", "Veyangoda", "Warakapola", "Wattala", "Wariyapola", "Weligama",
-  "Welimada", "Welisara", "Wellawaya", "Wennappuwa", "Yakkala"
-];
-
-const INITIAL_SEIZERS = [
-  { id: '1', name: 'Mr. K.A.P Indika', nic: '781032786v', phone: '0771234567', accountNo: '1002345678', passbookImg: '', photo: '' },
-  { id: '2', name: 'MR. N.G.C. MENDIS', nic: '923572619v', phone: '0719876543', accountNo: '1008765432', passbookImg: '', photo: '' }
-];
-
-// Clean 40 Excel Records
-const INITIAL_RECORDS = [
-  { id: '1', contractNo: 'WGMBA053816', vehicleNo: 'SP-BJK-1182', clientName: 'MR. H.S.SHALIKA SELLAHEWA', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S866797', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '2026-07-10', orderIssuedDate: '2026-07-11', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '2', contractNo: 'WGMBA053816', vehicleNo: 'SP-BJW-5312', clientName: 'MR. S.D.T.S.J. FERANANDO', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S866780', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '2026-07-10', orderIssuedDate: '2026-07-11', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '3', contractNo: 'WGFBA060694', vehicleNo: 'SP-BGL-3152', clientName: 'MR. M.J.M. JUMAN', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S866773', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '2026-07-10', orderIssuedDate: '2026-07-11', seizedDate: '', status: 'CANCELED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '2026-07-18', informToSeizer: true, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'Yes', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '4', contractNo: 'WGMBA061994', vehicleNo: 'SP-BJX-1479', clientName: 'MR. P.G.K.M. AMARASINGHE', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S866803', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '2026-07-10', orderIssuedDate: '2026-07-11', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'shadeeshan', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '5', contractNo: 'WGMBA059801', vehicleNo: 'SP-BJS-6785', clientName: 'MRS. A.G.U. SHASHIKALA', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S866810', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '2026-07-10', orderIssuedDate: '2026-07-11', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '6', contractNo: 'WGAUA027370', vehicleNo: '58-0171', clientName: 'MR. A.G.T. SANDAMAL', vehicleType: 'Car', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '2026-07-10', orderIssuedDate: '2026-07-11', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '7', contractNo: 'WGTWA068225', vehicleNo: 'SP-YI-3165', clientName: 'MR. M.N.M. ILHAM', vehicleType: 'Three-wheeler', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: '', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-07-10', orderIssuedDate: '', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '8', contractNo: 'WGMBA065723', vehicleNo: 'SP-BKC-7134', clientName: 'MR. H.P.V. NILANKA', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S867350', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-07-10', orderIssuedDate: '2026-07-15', seizedDate: '', status: 'CANCELED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '2026-07-17', informToSeizer: true, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'Yes', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '9', contractNo: 'WGMBA065705', vehicleNo: 'SP-BKC-7089', clientName: 'MR. K.P.D. KITHSIRI', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S867343', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-08-05', orderIssuedDate: '2026-08-05', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '10', contractNo: 'WGMBA065884', vehicleNo: 'SP-BKE-1731', clientName: 'MR. H.G.R. RAJKUMAR', vehicleType: 'Motorcycle', actionType: 'Seized', chargeType: 'Seizing Charge', serialNo: 'S867336', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-07-27', orderIssuedDate: '2026-07-27', seizedDate: '2026-07-27', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '2026-07-30', specialTerminationCase: false, chargeAmount: '42000', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Completed', docs: 'MTA6, ID Copy' },
-  { id: '11', contractNo: 'WGFBA066999', vehicleNo: 'SP-BFU-6062', clientName: 'MR. A.K.P. NIMSARA', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S867329', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-08-05', orderIssuedDate: '2026-08-05', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'shadeeshan', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '12', contractNo: 'WGFBA065866', vehicleNo: 'WP-BEN-6453', clientName: 'MR. E.P. NADUN', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S867312', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-07-10', orderIssuedDate: '2026-07-15', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Sandaruhi', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '13', contractNo: 'WGFBA060825', vehicleNo: 'CP-BFW-5502', clientName: 'MR. R.K. LORONSUHEWA', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S867015', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-07-10', orderIssuedDate: '2026-07-15', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '14', contractNo: 'WGMBA067961', vehicleNo: 'SP-BKI-2567', clientName: 'MR. C.P.G. JAYAWARDHANA', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S867008', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-08-05', orderIssuedDate: '2026-08-05', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '15', contractNo: 'WGFBA066096', vehicleNo: 'SP-BFG-2391', clientName: 'MR. K.H.D. THARANGA', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S866971', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-08-05', orderIssuedDate: '2026-08-05', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '16', contractNo: 'WGFBA058325', vehicleNo: 'SP-BAV-2298', clientName: 'MR. H.K.S. MADUSHANKA', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S866995', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-07-27', orderIssuedDate: '2026-07-27', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '17', contractNo: 'WGMBA058750', vehicleNo: 'SP-BJQ-8237', clientName: 'MRS. M.M.F. AYSHA', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S866988', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-08-05', orderIssuedDate: '2026-08-05', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '18', contractNo: 'WGFBA069853', vehicleNo: 'SP-BAS-6586', clientName: 'MR. W.A.N. UDAYANGA', vehicleType: 'Motorcycle', actionType: 'Seized', chargeType: 'Seizing Charge', serialNo: 'S866964', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-08-05', orderIssuedDate: '2026-08-05', seizedDate: '2026-08-18', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'shadeeshan', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '2026-07-22', specialTerminationCase: false, chargeAmount: '65000', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Completed', docs: 'MTA6, ID Copy' },
-  { id: '19', contractNo: 'WGBQA037377', vehicleNo: 'SP-BCQ-7009', clientName: 'MRS. A.R.S. RANASINGHA', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S867305', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-07-27', orderIssuedDate: '2026-07-27', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '20', contractNo: 'WGMBA064292', vehicleNo: 'SP-BKA-3659', clientName: 'MR. M.D.A.P. ABEWICKRAMA', vehicleType: 'Motorcycle', actionType: 'Seized', chargeType: 'Seizing Charge', serialNo: 'S867299', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '2026-07-10', orderIssuedDate: '2026-07-11', seizedDate: '2026-07-21', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Sandaruhi', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '2026-07-23', specialTerminationCase: false, chargeAmount: '50000', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Completed', docs: 'MTA6, ID Copy' },
-  { id: '21', contractNo: 'WGFBA061754', vehicleNo: 'SP-BBT-8848', clientName: 'MISS. H.H.T. HANSANI', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S867282', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '2026-07-10', orderIssuedDate: '2026-07-11', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '22', contractNo: 'WGBQA054958', vehicleNo: 'SP-BGL-8268', clientName: 'MR. N.A. ABEYGUNAWARDENA', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S873344', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '2026-07-22', orderIssuedDate: '2026-07-22', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '23', contractNo: 'WGTWA030718', vehicleNo: 'SP-HB-5160', clientName: 'MR. B. JAYANTHA', vehicleType: 'Three-wheeler', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: 'S872002', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '2026-07-22', orderIssuedDate: '2026-07-22', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '24', contractNo: 'WGFBA071919', vehicleNo: 'NP-BIY-7311', clientName: 'MR. A.A. AWADH', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: '', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-08-05', orderIssuedDate: '2026-08-05', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'shadeeshan', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '27', contractNo: 'WGFBA068748', vehicleNo: 'SP-BGD-1781', clientName: 'MRS. N.H.K. WIKCRAMARATHNA', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: '', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-08-05', orderIssuedDate: '2026-08-05', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: '', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '28', contractNo: 'WGFBA056309', vehicleNo: 'SP-BEP-6577', clientName: 'MRS. H.G.N. CHANDIMA', vehicleType: 'Motorcycle', actionType: 'Order Issued', chargeType: 'Seizing Charge', serialNo: '', seizerName: 'MR. N.G.C. MENDIS', seizerID: '923572619v', orderPrintDate: '2026-08-05', orderIssuedDate: '2026-08-05', seizedDate: '', status: 'EXPIRED', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: '', handOverDate: '', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Kurunegala Yard', recoveryOfficer: '', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: '' },
-  { id: '29', contractNo: 'WGFBA074907', vehicleNo: 'NW-WX-0186', clientName: 'MISS. H.T.M. NIHATHAMANI', vehicleType: 'Three-wheeler', actionType: 'Handover', chargeType: 'Transport Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '', orderIssuedDate: '', seizedDate: '', status: 'ACTIVE', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: 'Client', handOverDate: '2026-09-24', releaseType: '', reprocessRequest: 'Pending', hNumber: 'H00901399', yardLocation: 'Offsite', recoveryOfficer: 'shadeeshan', handOverBranch: 'Ampara', orderCancelDate: '', informToSeizer: false, yardDate: '2026-09-26', specialTerminationCase: false, chargeAmount: '15000', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: 'MTA6, ID Copy' },
-  { id: '30', contractNo: 'WGFBA073120', vehicleNo: 'SP-XJ-7170', clientName: 'MR. J.V. SAMANTHA', vehicleType: 'Three-wheeler', actionType: 'Handover', chargeType: 'Transport Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '', orderIssuedDate: '', seizedDate: '', status: 'ACTIVE', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: 'Client', handOverDate: '2026-09-24', releaseType: '', reprocessRequest: 'Pending', hNumber: 'H00901659', yardLocation: 'Offsite', recoveryOfficer: 'Madusankal', handOverBranch: 'Ampara', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: 'MTA6, ID Copy' },
-  { id: '31', contractNo: 'WGFBA069844', vehicleNo: 'SP-XF-5244', clientName: 'MR. M. ARUN', vehicleType: 'Three-wheeler', actionType: 'Handover', chargeType: 'Transport Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '', orderIssuedDate: '', seizedDate: '', status: 'ACTIVE', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: 'Client', handOverDate: '2026-09-30', releaseType: '', reprocessRequest: 'Pending', hNumber: 'YARD FILE NO: 4649', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'sandaruhi', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '2026-10-05', specialTerminationCase: false, chargeAmount: '9000', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: 'MTA6, ID Copy' },
-  { id: '32', contractNo: 'WGFBA064478', vehicleNo: 'SP-BHY-8420', clientName: 'MR.M.T.M.ARKAM', vehicleType: 'Motorcycle', actionType: 'Handover', chargeType: 'Transport Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '', orderIssuedDate: '', seizedDate: '', status: 'ACTIVE', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: 'Client', handOverDate: '2026-09-27', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Offsite', recoveryOfficer: 'shadeeshan', handOverBranch: 'Ampara', orderCancelDate: '', informToSeizer: false, yardDate: '2026-10-06', specialTerminationCase: false, chargeAmount: '15000', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: 'MTA6, ID Copy' },
-  { id: '33', contractNo: 'WGFBA074244', vehicleNo: 'UP-BJA-8693', clientName: 'MRS.K.W.Y.POORNIMA', vehicleType: 'Motorcycle', actionType: 'Handover', chargeType: 'Transport Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '', orderIssuedDate: '', seizedDate: '', status: 'ACTIVE', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: 'Client', handOverDate: '2026-09-27', releaseType: '', reprocessRequest: 'Pending', hNumber: 'YARD FILE NO: 4673', yardLocation: 'Offsite', recoveryOfficer: 'sandaruhi', handOverBranch: 'Ampara', orderCancelDate: '', informToSeizer: false, yardDate: '2026-10-06', specialTerminationCase: false, chargeAmount: '15000', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: 'MTA6, ID Copy' },
-  { id: '34', contractNo: 'WGFBA073069', vehicleNo: 'SP-BEZ-4574', clientName: 'MRS. V.D. WAJIRANI', vehicleType: 'Motorcycle', actionType: 'Handover', chargeType: 'Transport Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '', orderIssuedDate: '', seizedDate: '', status: 'ACTIVE', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: 'Client', handOverDate: '2026-07-08', releaseType: '', reprocessRequest: 'Pending', hNumber: 'FILE NO-12815', yardLocation: 'Offsite', recoveryOfficer: 'sandaruhi', handOverBranch: 'Ampara', orderCancelDate: '', informToSeizer: false, yardDate: '2026-07-25', specialTerminationCase: false, chargeAmount: '15000', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: 'MTA6, ID Copy' },
-  { id: '35', contractNo: 'WGFBA074907', vehicleNo: 'NW-WX-0186', clientName: 'MISS. H.T.M. NIHATHAMANI', vehicleType: 'Three-wheeler', actionType: 'Handover', chargeType: 'Transport Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '', orderIssuedDate: '', seizedDate: '', status: 'ACTIVE', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: 'Client', handOverDate: '2026-09-25', releaseType: '', reprocessRequest: 'Pending', hNumber: 'YARD FILE NO 4578', yardLocation: 'Offsite', recoveryOfficer: 'shadeeshan', handOverBranch: 'Ampara', orderCancelDate: '', informToSeizer: false, yardDate: '2026-09-29', specialTerminationCase: false, chargeAmount: '15000', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: 'MTA6, ID Copy' },
-  { id: '36', contractNo: 'WGFBA075580', vehicleNo: 'SP-WS-4230', clientName: 'MR. S.D.P. DENAGAMAGE', vehicleType: 'Three-wheeler', actionType: 'Handover', chargeType: 'Transport Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '', orderIssuedDate: '', seizedDate: '', status: 'ACTIVE', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: 'Client', handOverDate: '2026-08-20', releaseType: '', reprocessRequest: 'Pending', hNumber: 'YARD FILE NO 4235*', yardLocation: 'Offsite', recoveryOfficer: 'sandaruhi', handOverBranch: 'Ampara', orderCancelDate: '', informToSeizer: false, yardDate: '2026-08-20', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: 'MTA6, ID Copy' },
-  { id: '37', contractNo: 'WGFBA057502', vehicleNo: 'SP-BCJ-5625', clientName: 'MRS. R.N.G.T.D. LANKAGE', vehicleType: 'Motorcycle', actionType: 'Handover', chargeType: 'Transport Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '', orderIssuedDate: '', seizedDate: '', status: 'ACTIVE', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: 'Client', handOverDate: '2026-07-31', releaseType: '', reprocessRequest: 'Pending', hNumber: 'FILE NO-12831', yardLocation: 'Offsite', recoveryOfficer: 'Madusankal', handOverBranch: 'Ampara', orderCancelDate: '', informToSeizer: false, yardDate: '2026-08-07', specialTerminationCase: false, chargeAmount: '15000', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: 'MTA6, ID Copy' },
-  { id: '38', contractNo: 'WGFBA069206', vehicleNo: 'SP-XP-9629', clientName: 'MR. P.B. VIRAJ', vehicleType: 'Three-wheeler', actionType: 'Handover', chargeType: 'Transport Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '', orderIssuedDate: '', seizedDate: '', status: 'ACTIVE', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: 'Client', handOverDate: '2026-07-20', releaseType: '', reprocessRequest: 'Pending', hNumber: 'FILE NO-12413', yardLocation: 'Offsite', recoveryOfficer: 'sandaruhi', handOverBranch: 'Ampara', orderCancelDate: '', informToSeizer: false, yardDate: '2026-07-23', specialTerminationCase: false, chargeAmount: '15000', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: 'MTA6, ID Copy' },
-  { id: '39', contractNo: 'WGFBA074341', vehicleNo: 'SP-BBF-2536', clientName: 'MR. K.K.I. MADUSANKA', vehicleType: 'Motorcycle', actionType: 'Handover', chargeType: 'Transport Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '', orderIssuedDate: '', seizedDate: '', status: 'ACTIVE', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: 'Client', handOverDate: '2026-10-08', releaseType: '', reprocessRequest: 'Pending', hNumber: 'YARD FILE NO: 4702', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'sandaruhi', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '2026-10-09', specialTerminationCase: false, chargeAmount: '9000', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: 'MTA6, ID Copy' },
-  { id: '40', contractNo: 'WGFBA074776', vehicleNo: 'SP-BAB-6332', clientName: 'MRS. L.M. GIMHANI', vehicleType: 'Motorcycle', actionType: 'Handover', chargeType: 'Transport Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '', orderIssuedDate: '', seizedDate: '', status: 'ACTIVE', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: 'Client', handOverDate: '2026-10-08', releaseType: '', reprocessRequest: 'Pending', hNumber: 'YARD FILE NO: 4701', yardLocation: 'Kurunegala Yard', recoveryOfficer: 'Madusankal', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '2026-10-09', specialTerminationCase: false, chargeAmount: '9000', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: 'MTA6, ID Copy' },
-  { id: '41', contractNo: 'WGFBA072538', vehicleNo: 'SP-BDS-7165', clientName: 'MR. U.G.P. MADUSHAN', vehicleType: 'Motorcycle', actionType: 'Handover', chargeType: 'Transport Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '', orderIssuedDate: '', seizedDate: '', status: 'ACTIVE', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: 'Client', handOverDate: '2026-10-08', releaseType: '', reprocessRequest: 'Pending', hNumber: 'YARD FILE NO: 4703', yardLocation: 'Kurunegala Yard', recoveryOfficer: '', handOverBranch: '', orderCancelDate: '', informToSeizer: false, yardDate: '2026-10-09', specialTerminationCase: false, chargeAmount: '9000', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: 'MTA6, ID Copy' },
-  { id: '42', contractNo: 'WGFBA074572', vehicleNo: 'SP-BDD-0061', clientName: 'MR. T.S.T. KUMARA', vehicleType: 'Motorcycle', actionType: 'Handover', chargeType: 'Transport Charge', serialNo: '', seizerName: 'Mr. K.A.P Indika', seizerID: '781032786v', orderPrintDate: '', orderIssuedDate: '', seizedDate: '', status: 'ACTIVE', seizerSpecialApprove: false, seizerPaymentReleaseDate: '', handOverBy: 'Client', handOverDate: '2026-10-06', releaseType: '', reprocessRequest: 'Pending', hNumber: '', yardLocation: 'Offsite', recoveryOfficer: 'Madusankal', handOverBranch: 'Ampara', orderCancelDate: '', informToSeizer: false, yardDate: '', specialTerminationCase: false, chargeAmount: '0', isSold: 'No', soldAmount: '0', currentBalance: '0', clientPaid: 'No', seizerPaymentStatus: 'Pending', docs: 'MTA6, ID Copy' }
-];
-
-// Helper to count pending Sub-Options
-const getPendingSubOptionsCount = (item) => {
-  if (!item) return 0;
-  let count = 0;
-  if (!item.orderPrintDate) count++;
-  if (!item.orderIssuedDate) count++;
-  if (!item.seizerPaymentReleaseDate) count++;
-  if (!item.reprocessRequest || item.reprocessRequest === 'Pending') count++;
-  if (!item.hNumber) count++;
-  if (!item.recoveryOfficer) count++;
-  if (!item.yardDate) count++;
-  return count;
-};
-
-// Safe date calculation to avoid any NaN or runtime crashes
-const getOrderExpiryInfo = (printDate) => {
-  if (!printDate || String(printDate).trim() === '') {
-    return { status: 'ACTIVE', daysLeft: 14, isExpiringSoon: false };
-  }
-  try {
-    const pDate = new Date(printDate);
-    if (isNaN(pDate.getTime())) {
-      return { status: 'ACTIVE', daysLeft: 14, isExpiringSoon: false };
-    }
-    const today = new Date();
-    const diffTime = today - pDate;
-    const elapsedDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
-    const daysLeft = 14 - elapsedDays;
-    if (daysLeft <= 0) {
-      return { status: 'EXPIRED', daysLeft: 0, isExpiringSoon: false };
-    }
-    return {
-      status: 'ACTIVE',
-      daysLeft: isNaN(daysLeft) ? 14 : daysLeft,
-      isExpiringSoon: daysLeft <= 3
-    };
-  } catch (e) {
-    return { status: 'ACTIVE', daysLeft: 14, isExpiringSoon: false };
-  }
-};
-
 function MainApp() {
   const [activeTab, setActiveTab] = useState('dashboard');
-  const fileInputRef = useRef(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Safe localStorage Loader with darkred version key
+  const fileInputRef = useRef(null);
+  const backupInputRef = useRef(null);
+  const passbookInputRef = useRef(null);
+  const photoInputRef = useRef(null);
+  const editPassbookInputRef = useRef(null);
+  const editPhotoInputRef = useRef(null);
+
+  const isHydratedRef = useRef(false);
+
+  // Toast Notification System (replaces browser alert())
+  const [toasts, setToasts] = useState([]);
+  const showToast = (message, type = 'success') => {
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    setToasts(prev => [...prev.slice(-3), { id, message, type }]);
+    setTimeout(() => {
+      setToasts(prev => prev.filter(t => t.id !== id));
+    }, 4200);
+  };
+
+  // In-App Confirm / Password Modal (replaces window.confirm / window.prompt)
+  const [confirmModal, setConfirmModal] = useState(null);
+  const [confirmPassword, setConfirmPassword] = useState('');
+
+  // Image Lightbox Preview Modal (for viewing Seizer Photos & Passbooks)
+  const [previewImage, setPreviewImage] = useState(null);
+  const [chatOpen, setChatOpen] = useState(false);
+
+  // Safe Initial Synchronous State from localStorage
   const [data, setData] = useState(() => {
-    try {
-      const saved = localStorage.getItem('wgYard_final_red_v35');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed.filter(Boolean).map(record => ({
-          ...record,
-          yardLocation: (!record.seizedDate && (!record.handOverBy || record.handOverBy === 'N/A'))
-            ? '0'
-            : (record.yardLocation || 'Kurunegala Yard')
-        }));
-      }
-    } catch (e) {}
-    return INITIAL_RECORDS.map(record => ({
-      ...record,
-      yardLocation: (!record.seizedDate && (!record.handOverBy || record.handOverBy === 'N/A'))
-        ? '0'
-        : (record.yardLocation || 'Kurunegala Yard')
-    }));
+    const saved = readLocalStorageJSON(LS_KEYS.records);
+    if (Array.isArray(saved) && saved.length > 0) {
+      return saved.map(normalizeRecord).filter(Boolean);
+    }
+    return INITIAL_RECORDS.map(normalizeRecord).filter(Boolean);
   });
 
-  // Persistent Seizer Vault (Protected against standard resets)
   const [seizers, setSeizers] = useState(() => {
-    try {
-      const savedVault = localStorage.getItem('wg_persistent_seizers_vault_v35');
-      if (savedVault) {
-        const parsed = JSON.parse(savedVault);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed.filter(Boolean);
-      }
-    } catch (e) {}
+    const saved = readLocalStorageJSON(LS_KEYS.seizers);
+    if (Array.isArray(saved) && saved.length > 0) {
+      return saved.filter(Boolean);
+    }
     return INITIAL_SEIZERS;
   });
 
   const [yardFiles, setYardFiles] = useState(() => {
-    try {
-      const saved = localStorage.getItem('wgYardFiles_final_red_v35');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed.filter(Boolean);
-      }
-    } catch (e) {}
+    const saved = readLocalStorageJSON(LS_KEYS.yardFiles);
+    if (Array.isArray(saved)) {
+      return saved.filter(Boolean);
+    }
     return [];
   });
 
-  // Modal States
+  // Hydrate from IndexedDB on mount (recovers large photos & data even if localStorage quota was exceeded)
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const [idbRecords, idbSeizers, idbYardFiles] = await Promise.all([
+          loadCollection(IDB_KEYS.records, LS_KEYS.records, null),
+          loadCollection(IDB_KEYS.seizers, LS_KEYS.seizers, null),
+          loadCollection(IDB_KEYS.yardFiles, LS_KEYS.yardFiles, null)
+        ]);
+        if (!active) return;
+
+        if (Array.isArray(idbRecords) && idbRecords.length > 0) {
+          setData(idbRecords.map(normalizeRecord).filter(Boolean));
+        }
+        if (Array.isArray(idbSeizers) && idbSeizers.length > 0) {
+          setSeizers(idbSeizers.filter(Boolean));
+        }
+        if (Array.isArray(idbYardFiles)) {
+          setYardFiles(idbYardFiles.filter(Boolean));
+        }
+      } finally {
+        if (active) {
+          isHydratedRef.current = true;
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  // Auto-persist after initial hydration
+  useEffect(() => {
+    if (!isHydratedRef.current) return;
+    persistCollection(IDB_KEYS.records, LS_KEYS.records, data);
+  }, [data]);
+
+  useEffect(() => {
+    if (!isHydratedRef.current) return;
+    persistCollection(IDB_KEYS.seizers, LS_KEYS.seizers, seizers);
+  }, [seizers]);
+
+  useEffect(() => {
+    if (!isHydratedRef.current) return;
+    persistCollection(IDB_KEYS.yardFiles, LS_KEYS.yardFiles, yardFiles);
+  }, [yardFiles]);
+
+  // Modal & Filter States
   const [selectedRecord, setSelectedRecord] = useState(null);
   const [editingRecord, setEditingRecord] = useState(null);
   const [editingSeizer, setEditingSeizer] = useState(null);
 
-  // Quick Filter State
   const [filterTab, setFilterTab] = useState('all');
-
-  useEffect(() => {
-    try { localStorage.setItem('wgYard_final_red_v35', JSON.stringify(data)); } catch (e) {}
-  }, [data]);
-
-  useEffect(() => {
-    try { localStorage.setItem('wg_persistent_seizers_vault_v35', JSON.stringify(seizers)); } catch (e) {}
-  }, [seizers]);
-
-  useEffect(() => {
-    try { localStorage.setItem('wgYardFiles_final_red_v35', JSON.stringify(yardFiles)); } catch (e) {}
-  }, [yardFiles]);
-
+  const [vehicleFilter, setVehicleFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('default');
   const [searchTerm, setSearchTerm] = useState('');
+  const [seizerSearch, setSeizerSearch] = useState('');
+
   const [isAdmin, setIsAdmin] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [loginCreds, setLoginCreds] = useState({ user: '', pass: '' });
 
   const [wizardStep, setWizardStep] = useState(1);
-  const [formData, setFormData] = useState({
-    contractNo: '',
-    clientName: '',
-    vehicleNo: '',
-    serialNo: '',
-    seizerName: '',
-    seizerID: '',
-    seizedDate: '',
-    actionType: 'Seized',
-    chargeType: 'Seizing Charge',
-    handOverBy: '',
-    handOverDate: '',
-    vehicleCondition: '',
-    releaseType: '',
-    vehicleType: 'Motorcycle',
-
-    orderPrintDate: '',
-    orderIssuedDate: '',
-    seizerSpecialApprove: false,
-    seizerPaymentReleaseDate: '',
-    reprocessRequest: 'Pending',
-    hNumber: '',
-    yardLocation: 'Kurunegala Yard',
-    recoveryOfficer: '',
-    handOverBranch: '',
-    orderCancelDate: '',
-    informToSeizer: false,
-    yardDate: '',
-    specialTerminationCase: false,
-    chargeAmount: '',
-    seizerFee: '',
-    isSold: 'No',
-    soldAmount: '',
-    currentBalance: '',
-    clientPaid: 'No',
-    seizerPaymentStatus: 'Pending',
-    docsMTA6: false,
-    docsID: false,
-    docsHForm: false,
-    docsLetter: false,
-    docsInventory: false
-  });
+  const [formData, setFormData] = useState(DEFAULT_FORM_DATA);
 
   const [newSeizer, setNewSeizer] = useState({
     name: '', nic: '', phone: '', accountNo: '', passbookImg: '', photo: ''
   });
+  const [uploadingField, setUploadingField] = useState(null);
 
   const [yardDispatch, setYardDispatch] = useState({
     contractNo: '', vehicleNo: '', toWhom: '', epfNo: '', sentDate: '', sentMTA6: false, sentIDCopy: false, sentInventory: false, sentClientLetter: false, sentHFORM: false
   });
 
-  const calculateOrderStatus = (printDate) => {
-    if (!printDate) return 'ACTIVE';
-    const pDate = new Date(printDate);
-    const today = new Date();
-    const diffTime = today - pDate;
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays <= 14 ? 'ACTIVE' : 'EXPIRED';
-  };
-
+  // --- Handlers ---
   const handleLogin = (e) => {
     e.preventDefault();
-    if (loginCreds.user === 'Admin' && loginCreds.pass === '901001') {
+    if (loginCreds.user.trim() === 'Admin' && loginCreds.pass === '901001') {
       setIsAdmin(true);
       setShowLogin(false);
       setLoginCreds({ user: '', pass: '' });
+      showToast('Admin mode unlocked.', 'success');
     } else {
-      alert("Invalid Admin Credentials!");
+      showToast('Invalid Admin credentials.', 'error');
     }
   };
 
@@ -348,8 +329,8 @@ function MainApp() {
         actionType: 'Handover',
         chargeType: 'Transport Charge',
         handOverBy: prev.handOverBy || 'Client',
-        seizerName: prev.seizerName || 'Mr. K.A.P Indika',
-        seizerID: prev.seizerID || '781032786v'
+        seizerName: prev.seizerName || (seizers[0]?.name || 'Mr. K.A.P Indika'),
+        seizerID: prev.seizerID || (seizers[0]?.nic || '781032786v')
       }));
     } else {
       setFormData(prev => ({
@@ -367,8 +348,15 @@ function MainApp() {
       const next = { ...prev, [name]: type === 'checkbox' ? checked : value };
       if (name === 'seizedDate' || name === 'handOverBy') {
         const hasSeizureOrHandover = Boolean(next.seizedDate || (next.handOverBy && next.handOverBy !== 'N/A'));
-        if (!hasSeizureOrHandover) next.yardLocation = '0';
-        else if (!prev.seizedDate && (!prev.handOverBy || prev.handOverBy === 'N/A') && (!next.yardLocation || next.yardLocation === '0')) next.yardLocation = 'Kurunegala Yard';
+        if (!hasSeizureOrHandover) {
+          next.yardLocation = '0';
+        } else if (
+          !prev.seizedDate &&
+          (!prev.handOverBy || prev.handOverBy === 'N/A') &&
+          (!next.yardLocation || next.yardLocation === '0')
+        ) {
+          next.yardLocation = 'Kurunegala Yard';
+        }
       }
       return next;
     });
@@ -376,7 +364,41 @@ function MainApp() {
 
   const handleEditChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setEditingRecord(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
+    setEditingRecord(prev => {
+      if (!prev) return prev;
+      const next = { ...prev, [name]: type === 'checkbox' ? checked : value };
+      if (name === 'seizedDate' || name === 'handOverBy') {
+        const hasSeizureOrHandover = Boolean(next.seizedDate || (next.handOverBy && next.handOverBy !== 'N/A'));
+        if (!hasSeizureOrHandover) {
+          next.yardLocation = '0';
+        } else if (!next.yardLocation || next.yardLocation === '0') {
+          next.yardLocation = 'Kurunegala Yard';
+        }
+      }
+      if (name === 'orderCancelDate') {
+        if (value) next.status = 'CANCELED';
+      }
+      return next;
+    });
+  };
+
+  const handleEditSeizerSelect = (name) => {
+    const matched = seizers.find(s => s.name === name);
+    setEditingRecord(prev => prev ? ({
+      ...prev,
+      seizerName: name,
+      seizerID: matched ? matched.nic : prev.seizerID
+    }) : prev);
+  };
+
+  const handleEditDocToggle = (docLabel, checked) => {
+    setEditingRecord(prev => {
+      if (!prev) return prev;
+      const currentSet = parseDocsList(prev.docs);
+      if (checked) currentSet.add(docLabel);
+      else currentSet.delete(docLabel);
+      return { ...prev, docs: Array.from(currentSet).join(', ') };
+    });
   };
 
   const handleSeizerSelect = (name) => {
@@ -388,65 +410,152 @@ function MainApp() {
     }));
   };
 
-  const handleFileUploadAsBase64 = (e, field, isEditing = false) => {
+  // Compressed Base64 upload so photos & passbook images always persist reliably
+  const handleFileUploadAsBase64 = async (e, field, isEditing = false) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (uploadEvt) => {
-      if (isEditing) {
-        setEditingSeizer(prev => ({ ...prev, [field]: uploadEvt.target.result }));
-      } else {
-        setNewSeizer(prev => ({ ...prev, [field]: uploadEvt.target.result }));
-      }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const submitNewSeizer = (e) => {
-    e.preventDefault();
-    if (!newSeizer.name || !newSeizer.nic || !newSeizer.accountNo) {
-      alert("Please enter Seizer Name, NIC, and Account Number.");
+    if (!file.type.startsWith('image/')) {
+      showToast('Please select a valid image file (JPG, PNG, WebP).', 'error');
+      e.target.value = '';
       return;
     }
-    const added = { id: Date.now().toString(), ...newSeizer };
-    setSeizers(prev => [...prev, added]);
-    setNewSeizer({ name: '', nic: '', phone: '', accountNo: '', passbookImg: '', photo: '' });
-    alert("New Seizer registered successfully in persistent vault!");
+
+    const uploadKey = `${isEditing ? 'edit_' : ''}${field}`;
+    setUploadingField(uploadKey);
+
+    try {
+      const compressedDataUrl = await compressImageFile(file, 960, 0.82);
+      if (isEditing) {
+        setEditingSeizer(prev => prev ? ({ ...prev, [field]: compressedDataUrl }) : prev);
+      } else {
+        setNewSeizer(prev => ({ ...prev, [field]: compressedDataUrl }));
+      }
+      showToast(`${field === 'passbookImg' ? 'Passbook image' : 'Seizer photo'} ready to save.`, 'info');
+    } catch {
+      showToast('Could not process the selected image. Please try another photo.', 'error');
+    } finally {
+      setUploadingField(null);
+      e.target.value = '';
+    }
   };
 
-  const saveUpdatedSeizer = (e) => {
+  const submitNewSeizer = async (e) => {
+    e.preventDefault();
+    if (uploadingField) {
+      showToast('Please wait a moment for the image to finish preparing.', 'info');
+      return;
+    }
+    const cleanName = newSeizer.name.trim();
+    const cleanNic = newSeizer.nic.trim();
+    const cleanAccount = newSeizer.accountNo.trim();
+    const cleanPhone = newSeizer.phone.trim();
+
+    if (!cleanName || !cleanNic || !cleanAccount) {
+      showToast('Please enter Seizer Name, NIC, and Bank Account Number.', 'error');
+      return;
+    }
+
+    const added = {
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: cleanName,
+      nic: cleanNic,
+      phone: cleanPhone,
+      accountNo: cleanAccount,
+      passbookImg: newSeizer.passbookImg || '',
+      photo: newSeizer.photo || ''
+    };
+
+    const nextSeizers = [added, ...(Array.isArray(seizers) ? seizers : [])];
+    setSeizers(nextSeizers);
+    const result = await persistCollection(IDB_KEYS.seizers, LS_KEYS.seizers, nextSeizers);
+
+    setNewSeizer({ name: '', nic: '', phone: '', accountNo: '', passbookImg: '', photo: '' });
+    if (passbookInputRef.current) passbookInputRef.current.value = '';
+    if (photoInputRef.current) photoInputRef.current.value = '';
+
+    if (result.saved) {
+      showToast(`Registered ${cleanName} in Seizer Vault permanently.`, 'success');
+    } else {
+      showToast('Registered in memory, but browser storage is blocked.', 'error');
+    }
+  };
+
+  const saveUpdatedSeizer = async (e) => {
     e.preventDefault();
     if (!editingSeizer) return;
-    setSeizers(prev => prev.map(s => s.id === editingSeizer.id ? editingSeizer : s));
+    if (uploadingField) {
+      showToast('Please wait a moment for the image to finish preparing.', 'info');
+      return;
+    }
+    const cleanName = String(editingSeizer.name || '').trim();
+    const cleanNic = String(editingSeizer.nic || '').trim();
+    const cleanAccount = String(editingSeizer.accountNo || '').trim();
+    if (!cleanName || !cleanNic || !cleanAccount) {
+      showToast('Seizer Name, NIC, and Account Number are required.', 'error');
+      return;
+    }
+
+    const updatedSeizer = {
+      ...editingSeizer,
+      name: cleanName,
+      nic: cleanNic,
+      phone: String(editingSeizer.phone || '').trim(),
+      accountNo: cleanAccount
+    };
+
+    const nextSeizers = seizers.map(s => (s.id === updatedSeizer.id ? updatedSeizer : s));
+    setSeizers(nextSeizers);
+    const result = await persistCollection(IDB_KEYS.seizers, LS_KEYS.seizers, nextSeizers);
+
     setEditingSeizer(null);
-    alert("Seizer documents updated and permanently saved!");
+    if (result.saved) {
+      showToast(`Saved updated documents and photos for ${cleanName}.`, 'success');
+    } else {
+      showToast('Updated in session, but browser storage failed.', 'error');
+    }
   };
 
-  // Main compulsory validation (Release Type is optional/blank permitted)
-  const submitForm = () => {
-    if (!formData.contractNo || !formData.vehicleNo || !formData.clientName || !formData.serialNo) {
-      alert("Contract No, Vehicle No, Client Name, and Serial No are compulsory Main fields.");
+  const requestDeleteSeizer = (seizer) => {
+    setConfirmModal({
+      title: 'Delete Seizer',
+      message: `Remove ${seizer.name} (${seizer.nic}) from the Seizer Vault? Existing journal entries will keep their historical text.`,
+      requirePassword: false,
+      confirmLabel: 'Delete Seizer',
+      danger: true,
+      onConfirm: async () => {
+        const nextSeizers = seizers.filter(s => s.id !== seizer.id);
+        setSeizers(nextSeizers);
+        await persistCollection(IDB_KEYS.seizers, LS_KEYS.seizers, nextSeizers);
+        setConfirmModal(null);
+        showToast(`${seizer.name} removed from Seizer Vault.`, 'success');
+      }
+    });
+  };
+
+  const submitForm = async () => {
+    if (!formData.contractNo.trim() || !formData.vehicleNo.trim() || !formData.clientName.trim() || !formData.serialNo.trim()) {
+      showToast('Contract No, Vehicle No, Client Name, and Serial No are required.', 'error');
       return;
     }
 
     if (formData.actionType === 'Seized' && (!formData.seizerName || !formData.seizedDate)) {
-      alert("Seizer Name and Seized Date are compulsory for Seized vehicles.");
+      showToast('Seizer Name and Seized Date are required for Seized vehicles.', 'error');
       return;
     }
 
     if (formData.actionType === 'Handover' && !formData.handOverDate) {
-      alert("Hand Over Date is compulsory for Handover vehicles.");
+      showToast('Hand Over Date is required for Handover vehicles.', 'error');
       return;
     }
 
-    const expiryInfo = getOrderExpiryInfo(formData.orderPrintDate);
+    const expiryInfo = getOrderExpiryInfo(formData.orderPrintDate, null, formData.orderCancelDate);
 
-    const newEntry = {
-      id: Date.now().toString(),
+    const newEntry = normalizeRecord({
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       contractNo: String(formData.contractNo).trim().toUpperCase(),
-      clientName: formData.clientName,
+      clientName: formData.clientName.trim(),
       vehicleNo: String(formData.vehicleNo).trim().toUpperCase(),
-      serialNo: formData.serialNo || '',
+      serialNo: formData.serialNo.trim(),
       seizerName: formData.seizerName || '',
       seizerID: formData.seizerID || '',
       seizedDate: formData.seizedDate || '',
@@ -458,7 +567,6 @@ function MainApp() {
       releaseType: formData.releaseType || '',
       vehicleType: formData.vehicleType || 'Motorcycle',
       status: expiryInfo.status,
-
       orderPrintDate: formData.orderPrintDate || '',
       orderIssuedDate: formData.orderIssuedDate || '',
       seizerSpecialApprove: Boolean(formData.seizerSpecialApprove),
@@ -486,48 +594,81 @@ function MainApp() {
         formData.docsLetter ? 'Client Hand Over Letter' : '',
         formData.docsInventory ? 'Inventory' : ''
       ].filter(Boolean).join(', ')
-    };
+    });
 
-    setData(prev => [newEntry, ...(Array.isArray(prev) ? prev : [])]);
-    setActiveTab('dashboard');
+    const nextData = [newEntry, ...(Array.isArray(data) ? data : [])];
+    setData(nextData);
+    await persistCollection(IDB_KEYS.records, LS_KEYS.records, nextData);
+
+    setFormData(DEFAULT_FORM_DATA);
     setWizardStep(1);
-    alert("New Entry Saved Successfully! Incomplete Sub-Options are marked as Pending in the list.");
+    setActiveTab('dashboard');
+    showToast(`Saved entry ${newEntry.contractNo} (${newEntry.vehicleNo}).`, 'success');
   };
 
-  const saveUpdatedRecord = () => {
+  const saveUpdatedRecord = async () => {
     if (!editingRecord) return;
-    const expiryInfo = getOrderExpiryInfo(editingRecord.orderPrintDate);
-    const updated = {
+    const expiryInfo = getOrderExpiryInfo(
+      editingRecord.orderPrintDate,
+      editingRecord.status,
+      editingRecord.orderCancelDate
+    );
+    const updated = normalizeRecord({
       ...editingRecord,
-      yardLocation: (!editingRecord.seizedDate && (!editingRecord.handOverBy || editingRecord.handOverBy === 'N/A')) ? '0' : (editingRecord.yardLocation || 'Kurunegala Yard'),
-      status: expiryInfo.status
-    };
-    setData(prev => prev.map(item => item.id === updated.id ? updated : item));
+      contractNo: String(editingRecord.contractNo || '').trim().toUpperCase(),
+      vehicleNo: String(editingRecord.vehicleNo || '').trim().toUpperCase(),
+      status: editingRecord.status === 'CANCELED' || editingRecord.orderCancelDate ? 'CANCELED' : expiryInfo.status
+    });
+
+    const nextData = data.map(item => (item.id === updated.id ? updated : item));
+    setData(nextData);
+    await persistCollection(IDB_KEYS.records, LS_KEYS.records, nextData);
+
     if (selectedRecord && selectedRecord.id === updated.id) {
       setSelectedRecord(updated);
     }
     setEditingRecord(null);
-    alert("Sub-Options updated successfully!");
+    showToast(`Changes saved for contract ${updated.contractNo}.`, 'success');
   };
 
-  const submitYardDispatch = (e) => {
+  const deleteRecord = async (record) => {
+    const nextData = data.filter(d => d?.id !== record?.id);
+    setData(nextData);
+    await persistCollection(IDB_KEYS.records, LS_KEYS.records, nextData);
+    if (selectedRecord?.id === record?.id) setSelectedRecord(null);
+    showToast(`Deleted record ${record.contractNo}.`, 'info');
+  };
+
+  const submitYardDispatch = async (e) => {
     e.preventDefault();
-    if (!yardDispatch.contractNo || !yardDispatch.vehicleNo || !yardDispatch.toWhom || !yardDispatch.epfNo) {
-      alert("Please fill all required fields.");
+    if (!yardDispatch.contractNo.trim() || !yardDispatch.vehicleNo.trim() || !yardDispatch.toWhom.trim() || !yardDispatch.epfNo.trim()) {
+      showToast('Please fill all required dispatch fields.', 'error');
       return;
     }
     const newDispatch = {
-      id: Date.now().toString(),
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       contractNo: String(yardDispatch.contractNo).trim().toUpperCase(),
       vehicleNo: String(yardDispatch.vehicleNo).trim().toUpperCase(),
-      toWhom: yardDispatch.toWhom,
-      epfNo: yardDispatch.epfNo,
+      toWhom: yardDispatch.toWhom.trim(),
+      epfNo: yardDispatch.epfNo.trim(),
       sentDate: yardDispatch.sentDate,
-      docs: [yardDispatch.sentMTA6 ? 'MTA6' : '', yardDispatch.sentIDCopy ? 'ID Copy' : '', yardDispatch.sentInventory ? 'Inventory' : '', yardDispatch.sentClientLetter ? 'Client Hand Over Letter' : '', yardDispatch.sentHFORM ? 'HFORM' : ''].filter(Boolean).join(', ')
+      docs: [
+        yardDispatch.sentMTA6 ? 'MTA6' : '',
+        yardDispatch.sentIDCopy ? 'ID Copy' : '',
+        yardDispatch.sentInventory ? 'Inventory' : '',
+        yardDispatch.sentClientLetter ? 'Client Hand Over Letter' : '',
+        yardDispatch.sentHFORM ? 'HFORM' : ''
+      ].filter(Boolean).join(', ')
     };
-    setYardFiles(prev => [newDispatch, ...(Array.isArray(prev) ? prev : [])]);
-    setYardDispatch({ contractNo: '', vehicleNo: '', toWhom: '', epfNo: '', sentDate: '', sentMTA6: false, sentIDCopy: false, sentInventory: false, sentClientLetter: false, sentHFORM: false });
-    alert("Yard file dispatch recorded!");
+
+    const nextYardFiles = [newDispatch, ...(Array.isArray(yardFiles) ? yardFiles : [])];
+    setYardFiles(nextYardFiles);
+    await persistCollection(IDB_KEYS.yardFiles, LS_KEYS.yardFiles, nextYardFiles);
+
+    setYardDispatch({
+      contractNo: '', vehicleNo: '', toWhom: '', epfNo: '', sentDate: '', sentMTA6: false, sentIDCopy: false, sentInventory: false, sentClientLetter: false, sentHFORM: false
+    });
+    showToast(`Yard dispatch recorded for ${newDispatch.contractNo}.`, 'success');
   };
 
   const exportToExcel = () => {
@@ -537,22 +678,78 @@ function MainApp() {
     });
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+    const link = document.createElement('a');
     link.href = url;
     link.download = `WG_Yard_Journal_Full_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast('Exported journal records to CSV.', 'success');
   };
 
-  // VLOOKUP Column C (CONTRACT_NO), Column N (CAPITAL_OUTSTANDING)
-  // FIX: Only update yard location if the Excel file explicitly has an updated non-empty yard value!
+  const exportFullBackup = () => {
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      records: data,
+      seizers,
+      yardFiles
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `WG_Yard_Full_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast('Full JSON backup downloaded (includes all seizers & photos).', 'success');
+  };
+
+  const handleBackupRestore = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      try {
+        const parsed = JSON.parse(evt.target.result);
+        if (!parsed || (!Array.isArray(parsed.records) && !Array.isArray(parsed.seizers))) {
+          showToast('Invalid backup JSON format.', 'error');
+          return;
+        }
+        if (Array.isArray(parsed.records)) {
+          const nextRecords = parsed.records.map(normalizeRecord).filter(Boolean);
+          setData(nextRecords);
+          await persistCollection(IDB_KEYS.records, LS_KEYS.records, nextRecords);
+        }
+        if (Array.isArray(parsed.seizers)) {
+          const nextSeizers = parsed.seizers.filter(Boolean);
+          setSeizers(nextSeizers);
+          await persistCollection(IDB_KEYS.seizers, LS_KEYS.seizers, nextSeizers);
+        }
+        if (Array.isArray(parsed.yardFiles)) {
+          const nextFiles = parsed.yardFiles.filter(Boolean);
+          setYardFiles(nextFiles);
+          await persistCollection(IDB_KEYS.yardFiles, LS_KEYS.yardFiles, nextFiles);
+        }
+        showToast('Backup restored and saved permanently.', 'success');
+      } catch {
+        showToast('Failed to parse backup JSON file.', 'error');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  // VLOOKUP Column C (CONTRACT_NO), Column N (CAPITAL_OUTSTANDING), Column S (YARD)
   const handleFileUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
       try {
         const text = evt.target.result;
         const lines = text.split(/\r\n|\n/);
@@ -579,543 +776,876 @@ function MainApp() {
         });
 
         let updatedCount = 0;
-        setData(prevData => {
-          const safe = Array.isArray(prevData) ? prevData.filter(Boolean) : [];
-          return safe.map(item => {
-            const key = String(item.contractNo || '').trim().toUpperCase();
-            let hasChange = false;
-            let updatedItem = { ...item };
+        const safe = Array.isArray(data) ? data.filter(Boolean) : [];
+        const nextData = safe.map(item => {
+          const key = String(item.contractNo || '').trim().toUpperCase();
+          let hasChange = false;
+          const updatedItem = { ...item };
 
-            if (vlookupMap[key] !== undefined) {
-              updatedItem.chargeAmount = vlookupMap[key].toString();
-              hasChange = true;
-            }
-            if (yardUpdateMap[key] !== undefined && yardUpdateMap[key] !== '') {
-              updatedItem.yardLocation = yardUpdateMap[key];
-              hasChange = true;
-            }
+          if (vlookupMap[key] !== undefined) {
+            updatedItem.chargeAmount = vlookupMap[key].toString();
+            hasChange = true;
+          }
+          if (yardUpdateMap[key] !== undefined && yardUpdateMap[key] !== '') {
+            updatedItem.yardLocation = yardUpdateMap[key];
+            hasChange = true;
+          }
 
-            if (hasChange) updatedCount++;
-            return updatedItem;
-          });
+          if (hasChange) updatedCount++;
+          return updatedItem;
         });
 
-        alert(`VLOOKUP Complete! Updated records for ${updatedCount} contracts. Yard Locations preserved unless explicitly updated in file.`);
-      } catch (err) {
-        alert("Error parsing CSV file.");
+        setData(nextData);
+        await persistCollection(IDB_KEYS.records, LS_KEYS.records, nextData);
+        showToast(`VLOOKUP complete: updated ${updatedCount} contract(s).`, 'success');
+      } catch {
+        showToast('Error parsing CSV file.', 'error');
       }
     };
     reader.readAsText(file);
     e.target.value = '';
   };
 
-  const getVehicleImage = (type) => {
-    switch (type) {
-      case 'Car': return CAR_IMG;
-      case 'Motorcycle': return BIKE_IMG;
-      case 'Three-wheeler': return THREE_WHEELER_IMG;
-      case 'Lorry': return LORRY_IMG;
-      default: return CAR_IMG;
-    }
+  const requestResetRecordsOnly = () => {
+    setConfirmModal({
+      title: 'Reset Journal Records Only',
+      message: 'This resets journal entries and yard dispatches to default seed data. All registered Seizers, bank details, and photos are preserved.',
+      requirePassword: false,
+      confirmLabel: 'Reset Records',
+      danger: false,
+      onConfirm: async () => {
+        const nextRecords = INITIAL_RECORDS.map(normalizeRecord).filter(Boolean);
+        setData(nextRecords);
+        setYardFiles([]);
+        await persistCollection(IDB_KEYS.records, LS_KEYS.records, nextRecords);
+        await persistCollection(IDB_KEYS.yardFiles, LS_KEYS.yardFiles, []);
+        setConfirmModal(null);
+        showToast('Journal records reset. Seizers Vault preserved.', 'success');
+      }
+    });
   };
 
+  const requestHardFactoryReset = () => {
+    setConfirmPassword('');
+    setConfirmModal({
+      title: 'Admin Hard Factory Reset',
+      message: 'Danger: This permanently erases all journal records, yard dispatches, and all registered seizer bank accounts and photos.',
+      requirePassword: true,
+      confirmLabel: 'Execute Hard Reset',
+      danger: true,
+      onConfirm: async (enteredPass) => {
+        if (enteredPass !== '901001') {
+          showToast('Incorrect admin password. Action aborted.', 'error');
+          return;
+        }
+        try { localStorage.clear(); } catch {}
+        await idbClear();
+        const nextRecords = INITIAL_RECORDS.map(normalizeRecord).filter(Boolean);
+        setData(nextRecords);
+        setSeizers(INITIAL_SEIZERS);
+        setYardFiles([]);
+        await persistCollection(IDB_KEYS.records, LS_KEYS.records, nextRecords);
+        await persistCollection(IDB_KEYS.seizers, LS_KEYS.seizers, INITIAL_SEIZERS);
+        await persistCollection(IDB_KEYS.yardFiles, LS_KEYS.yardFiles, []);
+        setConfirmModal(null);
+        showToast('Hard factory reset complete.', 'info');
+      }
+    });
+  };
+
+  // Safe collections
   const safeData = Array.isArray(data) ? data.filter(Boolean) : [];
   const safeSeizers = Array.isArray(seizers) ? seizers.filter(Boolean) : INITIAL_SEIZERS;
   const safeYardFiles = Array.isArray(yardFiles) ? yardFiles.filter(Boolean) : [];
 
-  // Metrics Calculations for Actionable KPIs
-  const activeOrdersCount = safeData.filter(d => d.status === 'ACTIVE').length;
-  const expiredOrdersCount = safeData.filter(d => d.status === 'EXPIRED').length;
-  const expiringSoonCount = safeData.filter(d => getOrderExpiryInfo(d.orderPrintDate).isExpiringSoon).length;
+  // Metrics
+  const activeOrdersCount = safeData.filter(d => getOrderExpiryInfo(d.orderPrintDate, d.status, d.orderCancelDate).status === 'ACTIVE').length;
+  const expiredOrdersCount = safeData.filter(d => getOrderExpiryInfo(d.orderPrintDate, d.status, d.orderCancelDate).status === 'EXPIRED').length;
+  const expiringSoonCount = safeData.filter(d => getOrderExpiryInfo(d.orderPrintDate, d.status, d.orderCancelDate).isExpiringSoon).length;
   const kurunegalaCount = safeData.filter(d => d.yardLocation === 'Kurunegala Yard').length;
   const homagamaCount = safeData.filter(d => d.yardLocation === 'Homagama Yard').length;
   const offsiteCount = safeData.filter(d => d.yardLocation === 'Offsite').length;
   const pendingSubOptionsCount = safeData.filter(d => getPendingSubOptionsCount(d) > 0).length;
+  const subOptionsCompletePct = safeData.length > 0 ? Math.round(((safeData.length - pendingSubOptionsCount) / safeData.length) * 100) : 0;
   const totalPaymentSum = safeData.reduce((acc, curr) => acc + (parseFloat(String(curr.chargeAmount || 0).replace(/,/g, '')) || 0), 0);
   const specialTerminationCount = safeData.filter(d => Boolean(d.specialTerminationCase)).length;
 
-  // Category Counts
   const motorcycleCount = safeData.filter(d => d?.vehicleType === 'Motorcycle').length;
   const threeWheelerCount = safeData.filter(d => d?.vehicleType === 'Three-wheeler').length;
   const carCount = safeData.filter(d => d?.vehicleType === 'Car').length;
   const lorryCount = safeData.filter(d => d?.vehicleType === 'Lorry').length;
   const totalVehicles = safeData.length || 1;
 
-  // Charges Distribution
   const transportChargesCount = safeData.filter(d => d.chargeType === 'Transport Charge').length;
   const seizingChargesCount = safeData.filter(d => d.chargeType === 'Seizing Charge').length;
 
-  // Filtered dataset
-  const filteredData = safeData.filter(item => {
-    if (!item) return false;
-    
-    // Tab Filter
-    if (filterTab === 'active' && item.status !== 'ACTIVE') return false;
-    if (filterTab === 'expiring' && !getOrderExpiryInfo(item.orderPrintDate).isExpiringSoon) return false;
-    if (filterTab === 'pending' && getPendingSubOptionsCount(item) === 0) return false;
-    if (filterTab === 'kurunegala' && item.yardLocation !== 'Kurunegala Yard') return false;
-    if (filterTab === 'homagama' && item.yardLocation !== 'Homagama Yard') return false;
-    if (filterTab === 'offsite' && item.yardLocation !== 'Offsite') return false;
-    if (filterTab === 'handover' && item.actionType !== 'Handover') return false;
+  // Filtered & Sorted Records
+  const filteredData = safeData
+    .filter(item => {
+      if (!item) return false;
+      const expiry = getOrderExpiryInfo(item.orderPrintDate, item.status, item.orderCancelDate);
 
-    // Search query filter
-    const term = String(searchTerm || '').trim().toLowerCase();
-    if (!term) return true;
-    const cNo = String(item.contractNo || '').toLowerCase();
-    const vNo = String(item.vehicleNo || '').toLowerCase();
-    const cName = String(item.clientName || '').toLowerCase();
-    const sName = String(item.seizerName || '').toLowerCase();
-    const hNo = String(item.hNumber || '').toLowerCase();
-    const bName = String(item.handOverBranch || '').toLowerCase();
-    return cNo.includes(term) || vNo.includes(term) || cName.includes(term) || sName.includes(term) || hNo.includes(term) || bName.includes(term);
+      if (filterTab === 'active' && expiry.status !== 'ACTIVE') return false;
+      if (filterTab === 'expiring' && !expiry.isExpiringSoon) return false;
+      if (filterTab === 'pending' && getPendingSubOptionsCount(item) === 0) return false;
+      if (filterTab === 'kurunegala' && item.yardLocation !== 'Kurunegala Yard') return false;
+      if (filterTab === 'homagama' && item.yardLocation !== 'Homagama Yard') return false;
+      if (filterTab === 'offsite' && item.yardLocation !== 'Offsite') return false;
+      if (filterTab === 'handover' && item.actionType !== 'Handover') return false;
+      if (filterTab === 'special' && !item.specialTerminationCase) return false;
+
+      if (vehicleFilter !== 'all' && item.vehicleType !== vehicleFilter) return false;
+
+      const term = String(searchTerm || '').trim().toLowerCase();
+      if (!term) return true;
+      return (
+        String(item.contractNo || '').toLowerCase().includes(term) ||
+        String(item.vehicleNo || '').toLowerCase().includes(term) ||
+        String(item.clientName || '').toLowerCase().includes(term) ||
+        String(item.seizerName || '').toLowerCase().includes(term) ||
+        String(item.hNumber || '').toLowerCase().includes(term) ||
+        String(item.handOverBranch || '').toLowerCase().includes(term) ||
+        String(item.recoveryOfficer || '').toLowerCase().includes(term)
+      );
+    })
+    .sort((a, b) => {
+      if (sortBy === 'payment_desc') {
+        const numA = parseFloat(String(a.chargeAmount || '0').replace(/,/g, '')) || 0;
+        const numB = parseFloat(String(b.chargeAmount || '0').replace(/,/g, '')) || 0;
+        return numB - numA;
+      }
+      if (sortBy === 'contract_asc') {
+        return String(a.contractNo || '').localeCompare(String(b.contractNo || ''));
+      }
+      return 0;
+    });
+
+  const filteredSeizers = safeSeizers.filter(s => {
+    const q = seizerSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(s.name || '').toLowerCase().includes(q) ||
+      String(s.nic || '').toLowerCase().includes(q) ||
+      String(s.accountNo || '').toLowerCase().includes(q) ||
+      String(s.phone || '').toLowerCase().includes(q)
+    );
   });
 
+  const yardSummary = {
+    totalRecords: safeData.length,
+    activeOrdersCount,
+    expiredOrdersCount,
+    expiringSoonCount,
+    kurunegalaCount,
+    homagamaCount,
+    offsiteCount,
+    pendingSubOptionsCount,
+    subOptionsCompletePct,
+    totalPaymentSumRs: totalPaymentSum,
+    specialTerminationCount,
+    seizerCount: safeSeizers.length,
+    categories: {
+      Motorcycle: motorcycleCount,
+      ThreeWheeler: threeWheelerCount,
+      Car: carCount,
+      Lorry: lorryCount
+    },
+    seizers: safeSeizers.slice(0, 12).map(s => ({
+      name: s.name,
+      nic: s.nic,
+      phone: s.phone,
+      hasPassbook: Boolean(s.passbookImg),
+      hasPhoto: Boolean(s.photo)
+    })),
+    sampleRecords: filteredData.slice(0, 20).map(r => ({
+      contractNo: r.contractNo,
+      vehicleNo: r.vehicleNo,
+      clientName: r.clientName,
+      vehicleType: r.vehicleType,
+      actionType: r.actionType,
+      chargeType: r.chargeType,
+      status: getOrderExpiryInfo(r.orderPrintDate, r.status, r.orderCancelDate).status,
+      yardLocation: r.yardLocation,
+      handOverBranch: r.handOverBranch,
+      hNumber: r.hNumber,
+      recoveryOfficer: r.recoveryOfficer,
+      chargeAmount: r.chargeAmount,
+      pendingAuditFields: getPendingSubOptionsCount(r),
+      specialTerminationCase: Boolean(r.specialTerminationCase)
+    }))
+  };
+
+  const navItems = [
+    { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { key: 'new', label: 'New Entry', icon: Plus },
+    { key: 'yardfiles', label: 'Send to Yard', icon: Send },
+    { key: 'seizers', label: 'Seizer Register', icon: Users },
+    ...(isAdmin ? [{ key: 'settings', label: 'Settings & Backup', icon: Settings }] : [])
+  ];
+
+  const activeNavTitle = {
+    dashboard: 'Operations Overview',
+    new: 'New Vehicle Entry',
+    yardfiles: 'Yard File Dispatch',
+    seizers: 'Seizer Register Vault',
+    settings: 'System Settings & Backup'
+  }[activeTab] || 'Operations Overview';
+
+  const vehicleCategories = [
+    { key: 'Motorcycle', label: 'Motorcycles', count: motorcycleCount, img: BIKE_IMG, fallbackIcon: Bike, barColor: 'bg-sky-600', textColor: 'text-sky-700', ringColor: 'ring-sky-500/30 border-sky-300 bg-sky-50/50' },
+    { key: 'Three-wheeler', label: 'Three-Wheelers', count: threeWheelerCount, img: THREE_WHEELER_IMG, fallbackIcon: Truck, barColor: 'bg-amber-600', textColor: 'text-amber-700', ringColor: 'ring-amber-500/30 border-amber-300 bg-amber-50/50' },
+    { key: 'Car', label: 'Cars & Vans', count: carCount, img: CAR_IMG, fallbackIcon: Car, barColor: 'bg-emerald-600', textColor: 'text-emerald-700', ringColor: 'ring-emerald-500/30 border-emerald-300 bg-emerald-50/50' },
+    { key: 'Lorry', label: 'Lorries', count: lorryCount, img: LORRY_IMG, fallbackIcon: Truck, barColor: 'bg-slate-700', textColor: 'text-slate-700', ringColor: 'ring-slate-500/30 border-slate-400 bg-slate-50' }
+  ];
+
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', backgroundColor: '#f8fafc' }} className="text-slate-800 font-sans">
-      
-      {/* Sidebar Navigation - Corporate Dark Red Theme */}
-      <aside className="w-72 bg-[#7f1d1d] rounded-r-3xl my-4 ml-4 shadow-2xl flex flex-col justify-between text-white z-20">
+    <div className="min-h-screen flex bg-[#f8fafc] text-slate-900">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs z-30 lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      {/* Sidebar Navigation — Corporate Dark Crimson */}
+      <aside
+        className={`fixed lg:static inset-y-0 left-0 w-64 bg-[#781216] text-white flex flex-col justify-between z-40 border-r border-[#5f0c10] transition-transform duration-200 ease-out ${
+          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
         <div>
-          <div className="h-28 flex items-center justify-center border-b border-white/10 mx-4 px-2">
-            <div className="flex items-center gap-3 bg-white/10 p-2.5 rounded-2xl w-full shadow-inner">
-              <img 
-                src={COMPANY_LOGO} 
-                alt="Logo" 
-                className="h-10 w-12 object-contain bg-white rounded-xl p-1 shadow-md"
-                onError={(e) => { e.target.style.display = 'none'; }}
-              />
-              <div className="overflow-hidden">
-                <h1 className="text-white font-black tracking-wider text-sm truncate">WG YARD</h1>
-                <p className="text-[10px] text-white/80 font-bold uppercase tracking-wider truncate">COMMERCIAL CREDIT</p>
+          {/* Brand Lockup */}
+          <div className="h-20 px-5 flex items-center justify-between border-b border-white/10">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 shadow-sm">
+                <img
+                  src={COMPANY_LOGO}
+                  alt="WG Commercial Credit Logo"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-contain rounded-lg"
+                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="font-bold tracking-tight text-sm text-white truncate">WG Yard Journal</div>
+                <div className="text-[11px] text-rose-200/80 font-medium truncate">Commercial Credit</div>
               </div>
             </div>
+            <button
+              onClick={() => setMobileMenuOpen(false)}
+              className="lg:hidden p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/10"
+              aria-label="Close menu"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
-          
-          <nav className="p-4 space-y-2 mt-4">
-            <button 
-              onClick={() => setActiveTab('dashboard')} 
-              className={`w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl text-sm font-semibold transition-all ${activeTab === 'dashboard' ? 'bg-white text-[#991b1b] shadow-lg' : 'text-white/80 hover:text-white hover:bg-white/10'}`}
-            >
-              <Icon name="dashboard" /> Dashboard
-            </button>
-            <button 
-              onClick={() => setActiveTab('new')} 
-              className={`w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl text-sm font-semibold transition-all ${activeTab === 'new' ? 'bg-white text-[#991b1b] shadow-lg' : 'text-white/80 hover:text-white hover:bg-white/10'}`}
-            >
-              <Icon name="plus" /> New Entry
-            </button>
-            <button 
-              onClick={() => setActiveTab('yardfiles')} 
-              className={`w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl text-sm font-semibold transition-all ${activeTab === 'yardfiles' ? 'bg-white text-[#991b1b] shadow-lg' : 'text-white/80 hover:text-white hover:bg-white/10'}`}
-            >
-              <Icon name="send" /> Send to Yard
-            </button>
-            <button 
-              onClick={() => setActiveTab('seizers')} 
-              className={`w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl text-sm font-semibold transition-all ${activeTab === 'seizers' ? 'bg-white text-[#991b1b] shadow-lg' : 'text-white/80 hover:text-white hover:bg-white/10'}`}
-            >
-              <Icon name="users" /> Seizer Register
-            </button>
-            {isAdmin && (
-              <button 
-                onClick={() => setActiveTab('settings')} 
-                className={`w-full flex items-center gap-4 px-4 py-3.5 rounded-2xl text-sm font-semibold transition-all mt-6 ${activeTab === 'settings' ? 'bg-white text-rose-700 shadow-lg' : 'text-white/80 hover:text-white hover:bg-white/10'}`}
-              >
-                <Icon name="settings" /> Settings & Reset
-              </button>
-            )}
+
+          {/* Primary Navigation */}
+          <nav className="p-3 space-y-1 mt-3">
+            {navItems.map(item => {
+              const IconComp = item.icon;
+              const isActive = activeTab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  onClick={() => {
+                    setActiveTab(item.key);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-colors whitespace-nowrap ${
+                    isActive
+                      ? 'bg-white text-[#781216] shadow-sm'
+                      : 'text-rose-100/85 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <IconComp className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
           </nav>
         </div>
 
-        <div className="p-6">
+        {/* Bottom Storage Summary & Admin Toggle */}
+        <div className="p-4 space-y-3 border-t border-white/10">
+          <div className="px-3 py-2.5 rounded-xl bg-black/15 text-xs text-rose-100/85 flex items-center justify-between">
+            <span className="flex items-center gap-2 font-medium">
+              <Database className="w-3.5 h-3.5 text-rose-200" />
+              Vault Records
+            </span>
+            <span className="font-mono tabular-nums font-semibold text-white">
+              {safeData.length} · {safeSeizers.length}S
+            </span>
+          </div>
+
           {isAdmin ? (
-            <div className="bg-white/10 p-4 rounded-2xl border border-white/20">
-              <span className="text-xs font-bold block">Admin Mode Active</span>
-              <button onClick={() => setIsAdmin(false)} className="w-full mt-2 py-2 text-xs font-bold bg-[#991b1b] hover:bg-[#b91c1c] rounded-xl transition-all">Logout</button>
+            <div className="bg-white/10 p-3 rounded-xl border border-white/15">
+              <div className="flex items-center gap-2 text-xs font-semibold text-white mb-2">
+                <Unlock className="w-3.5 h-3.5 text-emerald-300" />
+                Admin Mode Active
+              </div>
+              <button
+                onClick={() => {
+                  setIsAdmin(false);
+                  if (activeTab === 'settings') setActiveTab('dashboard');
+                  showToast('Logged out of Admin mode.', 'info');
+                }}
+                className="w-full py-2 text-xs font-semibold bg-[#991b1b] hover:bg-[#b91c1c] rounded-lg transition-colors"
+              >
+                Logout
+              </button>
             </div>
           ) : (
-            <button onClick={() => setShowLogin(true)} className="w-full py-3 text-xs font-bold text-white bg-white/20 rounded-xl hover:bg-white hover:text-[#991b1b] transition-all flex items-center justify-center gap-2">
-              <Icon name="lock" className="w-4 h-4" /> Admin Login
+            <button
+              onClick={() => setShowLogin(true)}
+              className="w-full py-2.5 text-xs font-semibold text-white bg-white/15 hover:bg-white hover:text-[#781216] rounded-xl transition-colors flex items-center justify-center gap-2"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              Admin Login
             </button>
           )}
         </div>
       </aside>
 
-      {/* Main Container */}
-      <main className="flex-1 flex flex-col overflow-hidden px-6">
-        
-        {/* Top App Header */}
-        <header className="h-24 flex items-center justify-between pt-4">
-          <div className="relative w-96">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"><Icon name="search" className="w-5 h-5"/></span>
-            <input 
-              type="text" 
-              placeholder="Search Contract, Vehicle, Client, Branch..." 
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-white shadow-sm rounded-full pl-12 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#991b1b]/30"
-            />
+      {/* Main Content Area */}
+      <main className="flex-1 flex flex-col min-w-0">
+        {/* Top Bar Contract: Breadcrumb + Search + Primary Actions */}
+        <header className="h-16 bg-white border-b border-slate-200 px-4 lg:px-8 flex items-center justify-between gap-4 sticky top-0 z-20">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100"
+              aria-label="Open menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-2 text-sm min-w-0">
+              <span className="font-semibold text-slate-400 hidden sm:inline whitespace-nowrap">WG Yard</span>
+              <ChevronRight className="w-4 h-4 text-slate-300 hidden sm:inline shrink-0" />
+              <h1 className="font-bold text-slate-900 truncate whitespace-nowrap">{activeNavTitle}</h1>
+            </div>
           </div>
-          <div className="flex items-center gap-4">
+
+          <div className="flex items-center gap-3 shrink-0">
+            {activeTab === 'dashboard' && (
+              <div className="relative hidden md:block w-72 lg:w-80">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Search contract, vehicle, client, officer..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-8 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#8B151B] transition-colors"
+                />
+                {searchTerm && (
+                  <button
+                    onClick={() => setSearchTerm('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    aria-label="Clear search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
+
             <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept=".csv" className="hidden" />
-            <button 
-              onClick={() => fileInputRef.current?.click()} 
+            <button
+              onClick={() => fileInputRef.current?.click()}
               title="VLOOKUP Update Outstanding from CSV Column C & N"
-              className="flex items-center gap-2 px-5 py-2.5 bg-white text-slate-700 shadow-sm rounded-full text-xs font-bold hover:shadow-md transition-all border border-slate-200"
+              className="hidden sm:inline-flex items-center gap-2 px-3.5 py-2 bg-white text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
             >
-              <Icon name="upload" className="w-4 h-4 text-emerald-600" /> VLOOKUP IMPORT (CSV)
+              <Upload className="w-3.5 h-3.5 text-emerald-600" />
+              VLOOKUP CSV
             </button>
-            <button 
-              onClick={exportToExcel} 
-              className="flex items-center gap-2 px-5 py-2.5 bg-[#991b1b] text-white shadow-md rounded-full text-xs font-bold hover:bg-[#7f1d1d] transition-all"
+            <button
+              onClick={exportToExcel}
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-white text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
             >
-              <Icon name="download" className="w-4 h-4" /> EXPORT EXCEL
+              <Download className="w-3.5 h-3.5 text-[#8B151B]" />
+              Export CSV
             </button>
+            <button
+              type="button"
+              onClick={() => setChatOpen(true)}
+              className="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-900 text-white rounded-xl text-xs font-semibold hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              Yard Assistant
+            </button>
+            {activeTab !== 'new' && (
+              <button
+                onClick={() => {
+                  setWizardStep(1);
+                  setActiveTab('new');
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#8B151B] text-white rounded-xl text-xs font-semibold hover:bg-[#700f14] transition-colors whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                New Entry
+              </button>
+            )}
           </div>
         </header>
 
-        {/* Dynamic Views */}
-        <div className="flex-1 overflow-y-auto pb-8">
-          
+        {/* Scrollable Workspace Content */}
+        <div className="flex-1 p-4 lg:p-8 max-w-[1440px] w-full mx-auto space-y-6">
+
           {/* DASHBOARD VIEW */}
           {activeTab === 'dashboard' && (
             <div className="space-y-6">
-              
-              {/* Special Termination Critical Alert Banner */}
-              {specialTerminationCount > 0 && (
-                <div className="bg-rose-50 border border-rose-200 p-4 rounded-2xl flex items-center justify-between animate-in fade-in">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
-                      <Icon name="alert" className="w-5 h-5" />
+              {/* Executive Operations Hero Card with Main Illustration */}
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
+                <div className="lg:col-span-7 p-6 lg:p-7 flex flex-col justify-between gap-5">
+                  <div>
+                    <div className="text-xs font-semibold text-[#8B151B] tracking-wide mb-1.5 tabular-nums">
+                      Commercial Credit · {BRANCHES_LIST.length} Branches · 14-Day Order Window
                     </div>
-                    <div>
-                      <h4 className="text-sm font-bold text-rose-800">Special Termination Letter Case Active!</h4>
-                      <p className="text-xs text-rose-600">There are {specialTerminationCount} record(s) flagged to Inform Mr. Athula or Mr. Indika.</p>
+                    <h2 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-slate-900">
+                      Yard Recovery &amp; Fleet Ledger
+                    </h2>
+                    <p className="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-xl">
+                      Track 14-day seizing orders, yard occupancy across Kurunegala, Homagama, and branch offices, pending audit completions, and fee allocations in real time.
+                    </p>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500 tabular-nums">
+                      <span><strong className="text-slate-900 font-mono">{safeData.length}</strong> total entries</span>
+                      <span aria-hidden="true">·</span>
+                      <span><strong className="text-emerald-700 font-mono">{activeOrdersCount}</strong> active orders</span>
+                      <span aria-hidden="true">·</span>
+                      <span><strong className="text-amber-700 font-mono">{pendingSubOptionsCount}</strong> pending audits</span>
+                      <span aria-hidden="true">·</span>
+                      <span><strong className="text-slate-900 font-mono">{safeSeizers.length}</strong> registered seizers</span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setWizardStep(1);
+                          setActiveTab('new');
+                        }}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#8B151B] hover:bg-[#700f14] text-white rounded-xl text-xs font-semibold transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        New Vehicle Entry
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('yardfiles')}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-semibold transition-colors"
+                      >
+                        <Send className="w-3.5 h-3.5 text-[#8B151B]" />
+                        Send to Yard
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setChatOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-semibold transition-colors"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        Yard Assistant
+                      </button>
                     </div>
                   </div>
-                  <button 
-                    onClick={() => {
-                      setFilterTab('all');
-                      setSearchTerm('Special Termination');
+                </div>
+
+                <div className="lg:col-span-5 bg-slate-50 flex items-center justify-center overflow-hidden min-h-[210px] lg:min-h-[240px]">
+                  <img
+                    src={yardOperationsHero}
+                    alt="Yard recovery facility and fleet operations illustration"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                      if (e.currentTarget.nextSibling) {
+                        e.currentTarget.nextSibling.style.display = 'flex';
+                      }
                     }}
-                    className="px-4 py-2 bg-rose-600 text-white rounded-xl text-xs font-bold hover:bg-rose-700 transition-all"
+                  />
+                  <div className="hidden flex-col items-center justify-center p-6 text-slate-400">
+                    <Truck className="w-12 h-12 text-[#8B151B]/50 mb-2" />
+                    <span className="text-xs font-semibold">Yard Operations Overview</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Mobile Search Bar */}
+              <div className="relative md:hidden">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search contract, vehicle, client..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:border-[#8B151B]"
+                />
+              </div>
+
+              {/* Special Termination Alert Banner */}
+              {specialTerminationCount > 0 && (
+                <div className="bg-rose-50/90 border border-rose-200 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                      <AlertTriangle className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-sm font-bold text-rose-900">Special Termination Letter Case Active</h2>
+                      <p className="text-xs text-rose-700">
+                        {specialTerminationCount} record(s) flagged to inform Mr. Athula or Mr. Indika.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setFilterTab('special');
+                      setSearchTerm('');
+                    }}
+                    className="px-4 py-2 bg-rose-700 text-white rounded-xl text-xs font-semibold hover:bg-rose-800 transition-colors whitespace-nowrap shrink-0"
                   >
-                    View Alerts
+                    Filter Cases
                   </button>
                 </div>
               )}
 
-              {/* Actionable KPI Summary Cards (Modern Red Gradient Accents) */}
-              <div className="grid grid-cols-4 gap-6">
-                <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 hover:shadow-md transition-all">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Orders Status</span>
-                    <span className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-black">
-                      14d
-                    </span>
+              {/* 4-Column Executive KPI Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                <button
+                  type="button"
+                  onClick={() => setFilterTab(filterTab === 'active' ? 'all' : 'active')}
+                  className={`text-left bg-white p-5 rounded-2xl border transition-colors ${
+                    filterTab === 'active' ? 'border-emerald-400 ring-2 ring-emerald-500/15' : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs font-semibold text-slate-500">Order Status (14-Day)</span>
+                    <Clock className="w-4 h-4 text-emerald-600" />
                   </div>
-                  <div className="flex items-baseline gap-2">
-                    <h3 className="text-3xl font-black text-emerald-600">{activeOrdersCount}</h3>
-                    <span className="text-xs text-slate-400 font-semibold">Active</span>
-                    <span className="text-slate-300">/</span>
-                    <h4 className="text-xl font-bold text-rose-500">{expiredOrdersCount}</h4>
-                    <span className="text-xs text-slate-400 font-semibold">Expired</span>
+                  <div className="flex items-baseline gap-2.5 tabular-nums">
+                    <span className="text-3xl font-extrabold text-slate-900 font-mono">{activeOrdersCount}</span>
+                    <span className="text-xs font-semibold text-emerald-700">Active</span>
+                    <span className="text-slate-300">·</span>
+                    <span className="text-lg font-bold text-rose-600 font-mono">{expiredOrdersCount}</span>
+                    <span className="text-xs font-medium text-slate-500">Expired</span>
                   </div>
-                  {expiringSoonCount > 0 && (
-                    <div className="mt-2 text-xs font-bold text-amber-600 flex items-center gap-1">
-                      <Icon name="clock" className="w-3.5 h-3.5" /> {expiringSoonCount} order(s) expiring within 3 days
-                    </div>
+                  <div className="mt-2.5 text-xs text-slate-500 flex items-center gap-1.5">
+                    {expiringSoonCount > 0 ? (
+                      <span className="text-amber-700 font-semibold">{expiringSoonCount} expiring within 3 days</span>
+                    ) : (
+                      <span>Click to filter active orders</span>
+                    )}
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setFilterTab(filterTab === 'kurunegala' ? 'all' : 'kurunegala')}
+                  className={`text-left bg-white p-5 rounded-2xl border transition-colors ${
+                    filterTab === 'kurunegala' || filterTab === 'homagama'
+                      ? 'border-[#8B151B] ring-2 ring-[#8B151B]/10'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs font-semibold text-slate-500">Yard Occupancy</span>
+                    <Building2 className="w-4 h-4 text-[#8B151B]" />
+                  </div>
+                  <div className="flex items-baseline gap-2.5 tabular-nums">
+                    <span className="text-3xl font-extrabold text-slate-900 font-mono">{kurunegalaCount + homagamaCount}</span>
+                    <span className="text-xs font-semibold text-[#8B151B]">In Yard</span>
+                    <span className="text-slate-300">·</span>
+                    <span className="text-lg font-bold text-sky-700 font-mono">{offsiteCount}</span>
+                    <span className="text-xs font-medium text-slate-500">Offsite</span>
+                  </div>
+                  <div className="mt-2.5 text-xs text-slate-500 tabular-nums">
+                    Kurunegala: <span className="font-semibold text-slate-700">{kurunegalaCount}</span> · Homagama: <span className="font-semibold text-slate-700">{homagamaCount}</span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setFilterTab(filterTab === 'pending' ? 'all' : 'pending')}
+                  className={`text-left bg-white p-5 rounded-2xl border transition-colors ${
+                    filterTab === 'pending' ? 'border-amber-400 ring-2 ring-amber-500/15' : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs font-semibold text-slate-500">Sub-Options Audit</span>
+                    <FileText className="w-4 h-4 text-amber-600" />
+                  </div>
+                  <div className="flex items-baseline gap-2.5 tabular-nums">
+                    <span className="text-3xl font-extrabold text-amber-700 font-mono">{pendingSubOptionsCount}</span>
+                    <span className="text-xs font-semibold text-slate-600">Pending Updates</span>
+                    <span className="text-slate-300">·</span>
+                    <span className="text-xs font-semibold text-emerald-700 font-mono">{subOptionsCompletePct}% Complete</span>
+                  </div>
+                  <div className="mt-2.5 text-xs text-slate-500">
+                    Missing H-No, Yard Date, or Officer
+                  </div>
+                </button>
+
+                <div className="bg-white p-5 rounded-2xl border border-slate-200">
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs font-semibold text-slate-500">Total Fee Value</span>
+                    <CreditCard className="w-4 h-4 text-[#8B151B]" />
+                  </div>
+                  <div className="text-2xl lg:text-3xl font-extrabold text-[#8B151B] font-mono tabular-nums truncate">
+                    Rs. {totalPaymentSum.toLocaleString()}
+                  </div>
+                  <div className="mt-2.5 text-xs text-slate-500 tabular-nums">
+                    {seizingChargesCount} Seizing · {transportChargesCount} Transport
+                  </div>
+                </div>
+              </div>
+
+              {/* Dashboard Visual Analytics */}
+              <DashboardVisualizations
+                records={safeData}
+                filterTab={filterTab}
+                onSelectFilter={setFilterTab}
+              />
+
+              {/* Fleet Category Mix with Vehicle Photography */}
+              <div className="bg-white p-5 lg:p-6 rounded-2xl border border-slate-200">
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">Fleet Category Mix</h2>
+                    <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                      {safeData.length} total vehicles · Click a category card to filter the ledger below
+                    </p>
+                  </div>
+                  {vehicleFilter !== 'all' && (
+                    <button
+                      onClick={() => setVehicleFilter('all')}
+                      className="text-xs font-semibold text-[#8B151B] hover:underline flex items-center gap-1"
+                    >
+                      Clear ({vehicleFilter}) <X className="w-3.5 h-3.5" />
+                    </button>
                   )}
                 </div>
 
-                <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 hover:shadow-md transition-all">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Yard Tracking</span>
-                    <span className="w-8 h-8 rounded-full bg-red-100 text-[#991b1b] flex items-center justify-center text-xs font-black">
-                      Loc
-                    </span>
-                  </div>
-                  <div className="flex items-baseline gap-2">
-                    <h3 className="text-3xl font-black text-[#991b1b]">{kurunegalaCount + homagamaCount}</h3>
-                    <span className="text-xs text-slate-400 font-semibold">In Yard</span>
-                    <span className="text-slate-300">/</span>
-                    <h4 className="text-xl font-bold text-blue-500">{offsiteCount}</h4>
-                    <span className="text-xs text-slate-400 font-semibold">Offsite</span>
-                  </div>
-                  <p className="mt-2 text-xs text-slate-400 font-medium">Kurunegala: {kurunegalaCount} | Homagama: {homagamaCount}</p>
-                </div>
-
-                <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 hover:shadow-md transition-all">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Sub-Options Audit</span>
-                    <span className="w-8 h-8 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-xs font-black">
-                      Opt
-                    </span>
-                  </div>
-                  <div className="flex items-baseline gap-2">
-                    <h3 className="text-3xl font-black text-amber-600">{pendingSubOptionsCount}</h3>
-                    <span className="text-xs text-slate-400 font-semibold">Pending Updates</span>
-                  </div>
-                  <p className="mt-2 text-xs text-slate-400 font-medium">Missing H-No, Yard Date, or Officer</p>
-                </div>
-
-                <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 hover:shadow-md transition-all">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Payments (Fee)</span>
-                    <span className="w-8 h-8 rounded-full bg-red-100 text-[#991b1b] flex items-center justify-center text-xs font-black">
-                      Rs
-                    </span>
-                  </div>
-                  <h3 className="text-2xl font-black text-[#991b1b] truncate">
-                    Rs. {totalPaymentSum.toLocaleString()}
-                  </h3>
-                  <p className="mt-2 text-xs text-slate-400 font-medium">Total Seizing / Transport Payments</p>
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+                  {vehicleCategories.map(cat => {
+                    const pct = Math.round((cat.count / totalVehicles) * 100);
+                    const isSelected = vehicleFilter === cat.key;
+                    const FallbackIcon = cat.fallbackIcon;
+                    return (
+                      <button
+                        key={cat.key}
+                        type="button"
+                        onClick={() => setVehicleFilter(isSelected ? 'all' : cat.key)}
+                        className={`text-left p-4 rounded-xl border transition-all ${
+                          isSelected
+                            ? `${cat.ringColor} ring-2`
+                            : 'bg-slate-50/70 border-slate-200/80 hover:bg-slate-50 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-3">
+                          <div className="w-14 h-11 rounded-lg bg-white border border-slate-200/70 p-1 flex items-center justify-center overflow-hidden">
+                            <img
+                              src={cat.img}
+                              alt={cat.label}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-contain"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                                if (e.currentTarget.nextSibling) {
+                                  e.currentTarget.nextSibling.style.display = 'block';
+                                }
+                              }}
+                            />
+                            <FallbackIcon className={`w-5 h-5 hidden ${cat.textColor}`} />
+                          </div>
+                          <span className={`text-xs font-bold font-mono tabular-nums ${cat.textColor}`}>{pct}%</span>
+                        </div>
+                        <div className="text-2xl font-extrabold text-slate-900 font-mono tabular-nums">{cat.count}</div>
+                        <div className="text-xs text-slate-600 font-semibold mt-0.5 truncate">{cat.label}</div>
+                        <div className="w-full bg-slate-200/80 h-1.5 rounded-full mt-3 overflow-hidden">
+                          <div className={`${cat.barColor} h-full rounded-full`} style={{ width: `${pct}%` }} />
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Modern Visual Statistics & Vehicle Categories */}
-              <div className="grid grid-cols-3 gap-6">
-                
-                {/* Vehicle Categories Breakdown */}
-                <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 col-span-2">
-                  <div className="flex items-center justify-between mb-4">
-                    <div>
-                      <h4 className="text-base font-bold text-slate-800">Vehicle Category Mix</h4>
-                      <p className="text-xs text-slate-400">Total {safeData.length} vehicles registered across categories</p>
-                    </div>
-                    <span className="text-xs font-bold text-[#991b1b] bg-red-50 px-3 py-1 rounded-full border border-red-100">
-                      Fleet Breakdown
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-4 gap-4 pt-2">
-                    <div className="bg-blue-50/60 p-4 rounded-2xl border border-blue-100">
-                      <div className="flex items-center justify-between mb-2">
-                        <Icon name="bike" className="w-6 h-6 text-blue-600" />
-                        <span className="text-xs font-bold text-blue-700">{Math.round((motorcycleCount / totalVehicles) * 100)}%</span>
-                      </div>
-                      <h5 className="text-2xl font-black text-slate-800">{motorcycleCount}</h5>
-                      <p className="text-xs text-slate-500 font-medium mt-1">Motorcycles</p>
-                      <div className="w-full bg-blue-200 h-1.5 rounded-full mt-3 overflow-hidden">
-                        <div className="bg-blue-600 h-full rounded-full" style={{ width: `${(motorcycleCount / totalVehicles) * 100}%` }}></div>
-                      </div>
-                    </div>
-
-                    <div className="bg-amber-50/60 p-4 rounded-2xl border border-amber-100">
-                      <div className="flex items-center justify-between mb-2">
-                        <Icon name="truck" className="w-6 h-6 text-amber-600" />
-                        <span className="text-xs font-bold text-amber-700">{Math.round((threeWheelerCount / totalVehicles) * 100)}%</span>
-                      </div>
-                      <h5 className="text-2xl font-black text-slate-800">{threeWheelerCount}</h5>
-                      <p className="text-xs text-slate-500 font-medium mt-1">Three-Wheelers</p>
-                      <div className="w-full bg-amber-200 h-1.5 rounded-full mt-3 overflow-hidden">
-                        <div className="bg-amber-600 h-full rounded-full" style={{ width: `${(threeWheelerCount / totalVehicles) * 100}%` }}></div>
-                      </div>
-                    </div>
-
-                    <div className="bg-emerald-50/60 p-4 rounded-2xl border border-emerald-100">
-                      <div className="flex items-center justify-between mb-2">
-                        <Icon name="car" className="w-6 h-6 text-emerald-600" />
-                        <span className="text-xs font-bold text-emerald-700">{Math.round((carCount / totalVehicles) * 100)}%</span>
-                      </div>
-                      <h5 className="text-2xl font-black text-slate-800">{carCount}</h5>
-                      <p className="text-xs text-slate-500 font-medium mt-1">Cars</p>
-                      <div className="w-full bg-emerald-200 h-1.5 rounded-full mt-3 overflow-hidden">
-                        <div className="bg-emerald-600 h-full rounded-full" style={{ width: `${(carCount / totalVehicles) * 100}%` }}></div>
-                      </div>
-                    </div>
-
-                    <div className="bg-purple-50/60 p-4 rounded-2xl border border-purple-100">
-                      <div className="flex items-center justify-between mb-2">
-                        <Icon name="truck" className="w-6 h-6 text-purple-600" />
-                        <span className="text-xs font-bold text-purple-700">{Math.round((lorryCount / totalVehicles) * 100)}%</span>
-                      </div>
-                      <h5 className="text-2xl font-black text-slate-800">{lorryCount}</h5>
-                      <p className="text-xs text-slate-500 font-medium mt-1">Lorries</p>
-                      <div className="w-full bg-purple-200 h-1.5 rounded-full mt-3 overflow-hidden">
-                        <div className="bg-purple-600 h-full rounded-full" style={{ width: `${(lorryCount / totalVehicles) * 100}%` }}></div>
-                      </div>
-                    </div>
-                  </div>
+              {/* Filter Bar + Sort Control */}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl overflow-x-auto">
+                  {[
+                    { key: 'all', label: 'All', count: safeData.length },
+                    { key: 'active', label: 'Active', count: activeOrdersCount },
+                    { key: 'expiring', label: 'Expiring <=3d', count: expiringSoonCount },
+                    { key: 'pending', label: 'Pending Audit', count: pendingSubOptionsCount },
+                    { key: 'kurunegala', label: 'Kurunegala', count: kurunegalaCount },
+                    { key: 'homagama', label: 'Homagama', count: homagamaCount },
+                    { key: 'offsite', label: 'Offsite', count: offsiteCount },
+                    { key: 'handover', label: 'Handover', count: safeData.filter(d => d.actionType === 'Handover').length }
+                  ].map(tab => (
+                    <button
+                      key={tab.key}
+                      onClick={() => setFilterTab(tab.key)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors flex items-center gap-1.5 ${
+                        filterTab === tab.key
+                          ? 'bg-white text-slate-900 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      <span className="font-mono tabular-nums text-[11px] text-slate-400">{tab.count}</span>
+                    </button>
+                  ))}
                 </div>
 
-                {/* Charge & Payment Type Visual Distribution */}
-                <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex flex-col justify-between">
-                  <div>
-                    <h4 className="text-base font-bold text-slate-800">Charge Types</h4>
-                    <p className="text-xs text-slate-400">Transport vs Seizing Payments</p>
-                  </div>
-
-                  <div className="space-y-4 my-2">
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
-                          <Icon name="truck" className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h6 className="text-xs font-bold text-slate-700">Transport Charges</h6>
-                          <span className="text-[10px] text-slate-400">Handover Vehicles</span>
-                        </div>
-                      </div>
-                      <span className="text-sm font-black text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
-                        {transportChargesCount} Vehicles
-                      </span>
-                    </div>
-
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-red-100 text-[#991b1b] flex items-center justify-center font-bold">
-                          <Icon name="shield" className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h6 className="text-xs font-bold text-slate-700">Seizing Charges</h6>
-                          <span className="text-[10px] text-slate-400">Seized Vehicles</span>
-                        </div>
-                      </div>
-                      <span className="text-sm font-black text-[#991b1b] bg-red-50 px-3 py-1 rounded-full border border-red-200">
-                        {seizingChargesCount} Vehicles
-                      </span>
-                    </div>
-                  </div>
-
-                  <p className="text-[10px] text-slate-400 font-medium">Handover vehicles are transported by Mr. K.A.P Indika (781032786v).</p>
-                </div>
-
-              </div>
-
-              {/* Quick Filter Tabs */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                {[
-                  { key: 'all', label: 'All Records', count: safeData.length },
-                  { key: 'active', label: 'Active Orders', count: activeOrdersCount },
-                  { key: 'expiring', label: 'Expiring Soon (<=3d)', count: expiringSoonCount, highlight: expiringSoonCount > 0 },
-                  { key: 'pending', label: 'Pending Sub-Options', count: pendingSubOptionsCount },
-                  { key: 'kurunegala', label: 'Kurunegala Yard', count: kurunegalaCount },
-                  { key: 'homagama', label: 'Homagama Yard', count: homagamaCount },
-                  { key: 'offsite', label: 'Offsite Branches', count: offsiteCount },
-                  { key: 'handover', label: 'Handover Only', count: safeData.filter(d => d.actionType === 'Handover').length }
-                ].map(tab => (
-                  <button
-                    key={tab.key}
-                    onClick={() => setFilterTab(tab.key)}
-                    className={`px-4 py-2 rounded-2xl text-xs font-bold whitespace-nowrap transition-all flex items-center gap-1.5 ${
-                      filterTab === tab.key 
-                        ? 'bg-[#991b1b] text-white shadow-md shadow-red-900/30 scale-105' 
-                        : (tab.highlight ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200')
-                    }`}
+                <div className="flex items-center gap-2 shrink-0">
+                  <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    aria-label="Sort ledger records"
+                    className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#8B151B]"
                   >
-                    {tab.label}
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                      filterTab === tab.key ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
-                    }`}>
-                      {tab.count}
-                    </span>
-                  </button>
-                ))}
+                    <option value="default">Sort: Latest / Default</option>
+                    <option value="payment_desc">Sort: Payment (High–Low)</option>
+                    <option value="contract_asc">Sort: Contract No (A–Z)</option>
+                  </select>
+                </div>
               </div>
 
-              {/* Master Data Grid */}
-              <div className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
-                <div className="p-6 border-b border-slate-100 flex justify-between items-center">
+              {/* Master Vehicle Ledger */}
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
                   <div>
-                    <h2 className="text-lg font-bold text-slate-800">Master Intelligence Grid</h2>
-                    <p className="text-xs text-slate-400 mt-0.5">Click any row to view full popup details or edit sub-options</p>
+                    <h2 className="text-base font-bold text-slate-900">Master Vehicle Ledger</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Select any row to inspect full details or edit sub-options
+                    </p>
                   </div>
-                  <span className="text-xs font-bold text-[#991b1b] bg-red-50 px-4 py-1.5 rounded-full border border-red-100">
-                    {filteredData.length} Matches Found
-                  </span>
+                  <div className="text-xs text-slate-500 font-medium tabular-nums">
+                    Showing <strong className="text-slate-900 font-mono">{filteredData.length}</strong> of{' '}
+                    <span className="font-mono">{safeData.length}</span> entries
+                  </div>
                 </div>
+
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm whitespace-nowrap">
-                    <thead className="bg-slate-50 text-slate-400 text-xs uppercase font-bold">
+                  <table className="w-full text-left text-xs whitespace-nowrap">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold">
                       <tr>
-                        <th className="p-4">Contract No</th>
-                        <th className="p-4">Vehicle No</th>
-                        <th className="p-4">Client Name</th>
-                        <th className="p-4">Seizer Name</th>
-                        <th className="p-4">Charge Type</th>
-                        <th className="p-4">Order Status</th>
-                        <th className="p-4">Sub-Options</th>
-                        <th className="p-4">Yard Location</th>
-                        <th className="p-4">Payment (Rs.)</th>
-                        <th className="p-4 text-center">Actions</th>
+                        <th className="px-4 py-3">Contract No</th>
+                        <th className="px-4 py-3">Vehicle No</th>
+                        <th className="px-4 py-3">Client Name</th>
+                        <th className="px-4 py-3">Seizer</th>
+                        <th className="px-4 py-3">Charge Type</th>
+                        <th className="px-4 py-3">Order Status</th>
+                        <th className="px-4 py-3">Audit</th>
+                        <th className="px-4 py-3">Yard Location</th>
+                        <th className="px-4 py-3 text-right">Payment (Rs.)</th>
+                        <th className="px-4 py-3 text-center">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {filteredData.map(row => {
                         const pendingCount = getPendingSubOptionsCount(row);
-                        const expiry = getOrderExpiryInfo(row?.orderPrintDate);
+                        const expiry = getOrderExpiryInfo(row?.orderPrintDate, row?.status, row?.orderCancelDate);
                         return (
-                          <tr 
-                            key={row?.id || Math.random()} 
+                          <tr
+                            key={row?.id}
                             onClick={() => setSelectedRecord(row)}
-                            className="hover:bg-red-50/40 cursor-pointer transition-colors"
+                            className="hover:bg-slate-50/90 cursor-pointer transition-colors"
                           >
-                            <td className="p-4 font-mono font-bold text-[#991b1b]">{String(row?.contractNo || '')}</td>
-                            <td className="p-4 font-bold text-slate-700">{String(row?.vehicleNo || '')}</td>
-                            <td className="p-4 text-slate-600">{String(row?.clientName || '')}</td>
-                            <td className="p-4 text-slate-700 font-medium">{String(row?.seizerName || '-')}</td>
-                            <td className="p-4">
-                              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                                row?.chargeType === 'Transport Charge' ? 'bg-blue-100 text-blue-700 border border-blue-200' : 'bg-red-50 text-[#991b1b] border border-red-200'
+                            <td className="px-4 py-3 font-mono font-semibold text-[#8B151B]">
+                              {String(row?.contractNo || '')}
+                            </td>
+                            <td className="px-4 py-3 font-mono font-semibold text-slate-800">
+                              {String(row?.vehicleNo || '')}
+                            </td>
+                            <td className="px-4 py-3 text-slate-700 font-medium max-w-[200px] truncate">
+                              {String(row?.clientName || '')}
+                            </td>
+                            <td className="px-4 py-3 text-slate-600 max-w-[160px] truncate">
+                              {String(row?.seizerName || '-')}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className={`font-medium ${
+                                row?.chargeType === 'Transport Charge' ? 'text-sky-700' : 'text-slate-700'
                               }`}>
                                 {row?.chargeType || 'Seizing Charge'}
                               </span>
                             </td>
-                            <td className="p-4">
-                              <div className="flex flex-col gap-0.5">
-                                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold w-fit ${
-                                  expiry.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
-                                }`}>
-                                  {expiry.status}
-                                </span>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center gap-2">
+                                {expiry.status === 'ACTIVE' ? (
+                                  <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                    ACTIVE
+                                  </span>
+                                ) : expiry.status === 'CANCELED' ? (
+                                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-500">
+                                    <X className="w-3.5 h-3.5 shrink-0" />
+                                    CANCELED
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5 font-semibold text-rose-700">
+                                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                    EXPIRED
+                                  </span>
+                                )}
                                 {expiry.status === 'ACTIVE' && row.orderPrintDate && (
-                                  <span className={`text-[10px] font-semibold ${expiry.isExpiringSoon ? 'text-amber-600 font-bold' : 'text-slate-400'}`}>
-                                    {expiry.daysLeft}d left
+                                  <span className={`font-mono text-[11px] ${expiry.isExpiringSoon ? 'text-amber-700 font-bold' : 'text-slate-400'}`}>
+                                    · {expiry.daysLeft}d left
                                   </span>
                                 )}
                               </div>
                             </td>
-                            <td className="p-4">
+                            <td className="px-4 py-3">
                               {pendingCount > 0 ? (
-                                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 flex items-center gap-1 w-fit">
-                                  Pending ({pendingCount})
+                                <span className="text-amber-700 font-semibold font-mono tabular-nums inline-flex items-center gap-1.5">
+                                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                                  {pendingCount} Pending
                                 </span>
                               ) : (
-                                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 flex items-center gap-1 w-fit">
+                                <span className="text-emerald-700 font-semibold inline-flex items-center gap-1.5">
+                                  <Check className="w-3.5 h-3.5 shrink-0" />
                                   Complete
                                 </span>
                               )}
                             </td>
-                            <td className="p-4 text-slate-600">
-                              {row?.yardLocation === 'Offsite' ? `Offsite (${row?.handOverBranch || 'Branch'})` : String(row?.yardLocation || '')}
+                            <td className="px-4 py-3 text-slate-600">
+                              {row?.yardLocation === 'Offsite'
+                                ? `Offsite (${row?.handOverBranch || 'Branch'})`
+                                : row?.yardLocation === '0'
+                                  ? 'Not In Yard'
+                                  : String(row?.yardLocation || '')}
                             </td>
-                            <td className="p-4 font-mono font-semibold text-[#991b1b]">
-                              Rs. {parseFloat(String(row?.chargeAmount || '0').replace(/,/g, '')).toLocaleString()}
+                            <td className="px-4 py-3 text-right font-mono font-semibold text-slate-900 tabular-nums">
+                              {formatCurrency(row?.chargeAmount)}
                             </td>
-                            <td className="p-4 text-center" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex items-center justify-center gap-2">
-                                <button 
-                                  onClick={() => setSelectedRecord(row)} 
-                                  className="p-1.5 bg-red-50 text-[#991b1b] rounded-lg text-xs font-bold hover:bg-[#991b1b] hover:text-white transition-all border border-red-100"
+                            <td className="px-4 py-3 text-center" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-center gap-1.5">
+                                <button
+                                  onClick={() => setSelectedRecord(row)}
+                                  className="p-1.5 text-slate-500 hover:text-[#8B151B] hover:bg-rose-50 rounded-lg transition-colors"
                                   title="View Full Details"
                                 >
-                                  <Icon name="eye" className="w-4 h-4" />
+                                  <Eye className="w-4 h-4" />
                                 </button>
-                                <button 
-                                  onClick={() => setEditingRecord({ ...row })} 
-                                  className="p-1.5 bg-slate-100 text-slate-700 rounded-lg text-xs font-bold hover:bg-[#991b1b] hover:text-white transition-all"
-                                  title="Edit & Update Sub-Options"
+                                <button
+                                  onClick={() => setEditingRecord({ ...row })}
+                                  className="p-1.5 text-slate-500 hover:text-[#8B151B] hover:bg-rose-50 rounded-lg transition-colors"
+                                  title="Edit Record & Sub-Options"
                                 >
-                                  <Icon name="edit" className="w-4 h-4" />
+                                  <Pencil className="w-4 h-4" />
                                 </button>
                                 {isAdmin && (
-                                  <button 
-                                    onClick={() => setData(prev => prev.filter(d => d?.id !== row?.id))} 
-                                    className="p-1.5 text-rose-500 hover:bg-rose-100 rounded-lg transition-all"
+                                  <button
+                                    onClick={() => deleteRecord(row)}
+                                    className="p-1.5 text-slate-400 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
                                     title="Delete Entry"
                                   >
-                                    <Icon name="trash" className="w-4 h-4" />
+                                    <Trash2 className="w-4 h-4" />
                                   </button>
                                 )}
                               </div>
@@ -1125,8 +1655,22 @@ function MainApp() {
                       })}
                     </tbody>
                   </table>
+
                   {filteredData.length === 0 && (
-                    <div className="p-8 text-center text-slate-400 text-sm">No records found matching query.</div>
+                    <div className="py-12 px-6 text-center">
+                      <p className="text-sm font-semibold text-slate-700 mb-1">No matching vehicle entries</p>
+                      <p className="text-xs text-slate-500 mb-4">Adjust your active filters or search query to see records.</p>
+                      <button
+                        onClick={() => {
+                          setFilterTab('all');
+                          setVehicleFilter('all');
+                          setSearchTerm('');
+                        }}
+                        className="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-xl hover:bg-slate-800 transition-colors"
+                      >
+                        Reset All Filters
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -1135,48 +1679,112 @@ function MainApp() {
 
           {/* NEW ENTRY TAB */}
           {activeTab === 'new' && (
-            <div className="max-w-4xl mx-auto bg-white rounded-3xl p-8 shadow-sm border border-slate-100">
-              <h2 className="text-2xl font-bold mb-2 text-slate-800">New Vehicle Journal Entry</h2>
-              <p className="text-xs text-slate-400 mb-6">Main fields marked with (*) are compulsory. Sub-options can be left empty and updated later.</p>
-              
-              {/* STEP 1: MAIN COMPULSORY FIELDS */}
+            <div className="max-w-4xl mx-auto space-y-5">
+              {/* Section Illustration Header */}
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid grid-cols-1 md:grid-cols-12 items-stretch">
+                <div className="md:col-span-8 p-6 flex flex-col justify-between gap-4">
+                  <div>
+                    <div className="text-xs font-semibold text-[#8B151B] mb-1">Vehicle Recovery Intake</div>
+                    <h2 className="text-xl font-bold text-slate-900">New Vehicle Journal Entry</h2>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      Fields marked with (*) are required to log a seized vehicle or client handover. Sub-options can be filled now or audited later from the Dashboard.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl w-fit">
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(1)}
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                        wizardStep === 1 ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                      }`}
+                    >
+                      1. Main Fields
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWizardStep(2)}
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                        wizardStep === 2 ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                      }`}
+                    >
+                      2. Sub-Options
+                    </button>
+                  </div>
+                </div>
+                <div className="md:col-span-4 bg-slate-50 flex items-center justify-center overflow-hidden min-h-[160px]">
+                  <img
+                    src={vehicleIntakeInspect}
+                    alt="Vehicle intake and checklist inspection illustration"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full max-h-48 object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                      if (e.currentTarget.nextSibling) {
+                        e.currentTarget.nextSibling.style.display = 'flex';
+                      }
+                    }}
+                  />
+                  <div className="hidden flex-col items-center justify-center p-6 text-slate-400">
+                    <FileText className="w-10 h-10 text-[#8B151B]/50 mb-1.5" />
+                    <span className="text-xs font-semibold">Vehicle Intake</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl p-6 lg:p-8 border border-slate-200">
+
               {wizardStep === 1 && (
                 <div className="space-y-5">
-                  <div className="bg-red-50 p-4 rounded-2xl border border-red-100 mb-2">
-                    <label className="text-xs font-bold text-[#991b1b] uppercase block mb-2">Vehicle Entry Method (Compulsory Main) *</label>
-                    <div className="flex gap-4">
-                      <label className={`flex-1 flex items-center justify-center p-3 rounded-xl border-2 font-bold cursor-pointer transition-all ${formData.actionType === 'Seized' ? 'bg-[#991b1b] text-white border-[#991b1b]' : 'bg-white text-slate-700 border-slate-200'}`}>
-                        <input type="radio" name="actionType" value="Seized" checked={formData.actionType === 'Seized'} onChange={() => handleActionTypeChange('Seized')} className="hidden" />
-                        SEIZED
-                      </label>
-                      <label className={`flex-1 flex items-center justify-center p-3 rounded-xl border-2 font-bold cursor-pointer transition-all ${formData.actionType === 'Handover' ? 'bg-[#991b1b] text-white border-[#991b1b]' : 'bg-white text-slate-700 border-slate-200'}`}>
-                        <input type="radio" name="actionType" value="Handover" checked={formData.actionType === 'Handover'} onChange={() => handleActionTypeChange('Handover')} className="hidden" />
-                        HANDOVER
-                      </label>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700 block mb-2">
+                      Vehicle Entry Method *
+                    </label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => handleActionTypeChange('Seized')}
+                        className={`p-3 rounded-xl border text-sm font-bold transition-colors ${
+                          formData.actionType === 'Seized'
+                            ? 'bg-[#8B151B] text-white border-[#8B151B]'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        Seized Vehicle
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleActionTypeChange('Handover')}
+                        className={`p-3 rounded-xl border text-sm font-bold transition-colors ${
+                          formData.actionType === 'Handover'
+                            ? 'bg-[#8B151B] text-white border-[#8B151B]'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        Client Handover
+                      </button>
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Contract No (Main) *</label>
-                      <input type="text" name="contractNo" value={formData.contractNo} onChange={handleFormChange} placeholder="e.g. WGFBA055203" className="w-full bg-slate-50 border p-3 rounded-xl uppercase font-mono font-bold" required />
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Contract No *</label>
+                      <input type="text" name="contractNo" value={formData.contractNo} onChange={handleFormChange} placeholder="e.g. WGFBA055203" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl uppercase font-mono font-semibold text-sm focus:outline-none focus:border-[#8B151B]" />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Vehicle No (Main) *</label>
-                      <input type="text" name="vehicleNo" value={formData.vehicleNo} onChange={handleFormChange} placeholder="e.g. SP-BJK-1182" className="w-full bg-slate-50 border p-3 rounded-xl uppercase font-mono font-bold" required />
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Vehicle No *</label>
+                      <input type="text" name="vehicleNo" value={formData.vehicleNo} onChange={handleFormChange} placeholder="e.g. SP-BJK-1182" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl uppercase font-mono font-semibold text-sm focus:outline-none focus:border-[#8B151B]" />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Client Name (Main) *</label>
-                      <input type="text" name="clientName" value={formData.clientName} onChange={handleFormChange} placeholder="Full Name" className="w-full bg-slate-50 border p-3 rounded-xl" required />
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Client Name *</label>
+                      <input type="text" name="clientName" value={formData.clientName} onChange={handleFormChange} placeholder="Full Name" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm focus:outline-none focus:border-[#8B151B]" />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Serial No (Seizing Order) *</label>
-                      <input type="text" name="serialNo" value={formData.serialNo} onChange={handleFormChange} placeholder="e.g. S866797" className="w-full bg-slate-50 border p-3 rounded-xl font-mono" required />
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Serial No (Seizing Order) *</label>
+                      <input type="text" name="serialNo" value={formData.serialNo} onChange={handleFormChange} placeholder="e.g. S866797" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-sm focus:outline-none focus:border-[#8B151B]" />
                     </div>
-
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Charge Type *</label>
-                      <select name="chargeType" value={formData.chargeType} onChange={handleFormChange} className="w-full bg-slate-50 border p-3 rounded-xl font-bold text-[#991b1b]">
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Charge Type *</label>
+                      <select name="chargeType" value={formData.chargeType} onChange={handleFormChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-semibold text-sm text-[#8B151B]">
                         <option value="Transport Charge">Transport Charge (Handover Vehicles)</option>
                         <option value="Seizing Charge">Seizing Charge (Seized Vehicles)</option>
                         <option value="Transport / Seizing">Transport / Seizing</option>
@@ -1186,72 +1794,69 @@ function MainApp() {
                     {formData.actionType === 'Seized' ? (
                       <>
                         <div>
-                          <label className="text-xs font-bold text-slate-500 uppercase">Seizer Name (Main) *</label>
-                          <select name="seizerName" value={formData.seizerName} onChange={(e) => handleSeizerSelect(e.target.value)} className="w-full bg-slate-50 border p-3 rounded-xl font-semibold">
+                          <label className="text-xs font-semibold text-slate-600 block mb-1">Seizer Name *</label>
+                          <select name="seizerName" value={formData.seizerName} onChange={(e) => handleSeizerSelect(e.target.value)} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm font-medium">
                             <option value="">Select Registered Seizer</option>
                             {safeSeizers.map(s => <option key={s.id} value={s.name}>{s.name} ({s.nic})</option>)}
                           </select>
                         </div>
                         <div>
-                          <label className="text-xs font-bold text-slate-500 uppercase">Seizer ID (NIC) *</label>
-                          <input type="text" name="seizerID" value={formData.seizerID} readOnly className="w-full bg-slate-100 border p-3 rounded-xl font-mono text-slate-600" />
+                          <label className="text-xs font-semibold text-slate-600 block mb-1">Seizer ID (NIC) *</label>
+                          <input type="text" name="seizerID" value={formData.seizerID} readOnly className="w-full bg-slate-100 border border-slate-200 p-2.5 rounded-xl font-mono text-sm text-slate-600" />
                         </div>
                         <div>
-                          <label className="text-xs font-bold text-slate-500 uppercase">Seized Date (Main) *</label>
-                          <input type="date" name="seizedDate" value={formData.seizedDate} onChange={handleFormChange} className="w-full bg-slate-50 border p-3 rounded-xl font-semibold" />
+                          <label className="text-xs font-semibold text-slate-600 block mb-1">Seized Date *</label>
+                          <input type="date" name="seizedDate" value={formData.seizedDate} onChange={handleFormChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm font-medium" />
                         </div>
                       </>
                     ) : (
                       <>
                         <div>
-                          <label className="text-xs font-bold text-slate-500 uppercase">Transported By Seizer (Main)</label>
-                          <select name="seizerName" value={formData.seizerName || 'Mr. K.A.P Indika'} onChange={(e) => handleSeizerSelect(e.target.value)} className="w-full bg-slate-50 border p-3 rounded-xl font-semibold">
+                          <label className="text-xs font-semibold text-slate-600 block mb-1">Transported By Seizer</label>
+                          <select name="seizerName" value={formData.seizerName || (safeSeizers[0]?.name || '')} onChange={(e) => handleSeizerSelect(e.target.value)} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm font-medium">
                             {safeSeizers.map(s => <option key={s.id} value={s.name}>{s.name} ({s.nic})</option>)}
                           </select>
                         </div>
                         <div>
-                          <label className="text-xs font-bold text-slate-500 uppercase">Vehicle Status</label>
-                          <select name="vehicleCondition" value={formData.vehicleCondition} onChange={handleFormChange} className="w-full bg-slate-50 border p-3 rounded-xl font-bold">
+                          <label className="text-xs font-semibold text-slate-600 block mb-1">Vehicle Status</label>
+                          <select name="vehicleCondition" value={formData.vehicleCondition} onChange={handleFormChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm font-medium">
                             <option value="">Select Condition</option>
                             <option value="Running Condition">Running Condition</option>
                             <option value="Towing Condition">Towing Condition</option>
                           </select>
                         </div>
                         <div>
-                          <label className="text-xs font-bold text-slate-500 uppercase">Hand Over Date (Main) *</label>
-                          <input type="date" name="handOverDate" value={formData.handOverDate} onChange={handleFormChange} className="w-full bg-slate-50 border p-3 rounded-xl font-semibold" />
+                          <label className="text-xs font-semibold text-slate-600 block mb-1">Hand Over Date *</label>
+                          <input type="date" name="handOverDate" value={formData.handOverDate} onChange={handleFormChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm font-medium" />
                         </div>
                       </>
                     )}
 
-                    <div className="col-span-2">
-                      <label className="text-xs font-bold text-slate-500 uppercase">Hand Over By / Received From</label>
-                      <select name="handOverBy" value={formData.handOverBy} onChange={handleFormChange} className="w-full bg-slate-50 border p-3 rounded-xl font-bold">
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Hand Over By / Received From</label>
+                      <select name="handOverBy" value={formData.handOverBy} onChange={handleFormChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm font-medium">
                         <option value="">N/A / Not Yet Handed Over</option>
                         <option value="Client">Client</option>
                         <option value="3rd Party">3rd Party</option>
                         <option value="Guarantor">Guarantor</option>
                         <option value="Other Party">Other Party</option>
-                    <option value="Other">Other (Legacy)</option>
+                        <option value="Other">Other (Legacy)</option>
                         <option value="Police">Police</option>
                         <option value="Court">Court</option>
                       </select>
                     </div>
-
-                    {/* Release Type is optional/blank permitted */}
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Release Type (Optional)</label>
-                      <select name="releaseType" value={formData.releaseType} onChange={handleFormChange} className="w-full bg-slate-50 border p-3 rounded-xl font-semibold">
-                        <option value="">-- None / Select Release Type --</option>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Release Type (Optional)</label>
+                      <select name="releaseType" value={formData.releaseType} onChange={handleFormChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm font-medium">
+                        <option value="">-- None --</option>
                         <option value="Mortgage Release">Mortgage Release</option>
                         <option value="Garage Release">Garage Release</option>
                         <option value="Court Release">Court Release</option>
                       </select>
                     </div>
-
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Vehicle Category (Main) *</label>
-                      <select name="vehicleType" value={formData.vehicleType} onChange={handleFormChange} className="w-full bg-slate-50 border p-3 rounded-xl font-semibold">
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Vehicle Category *</label>
+                      <select name="vehicleType" value={formData.vehicleType} onChange={handleFormChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm font-medium">
                         <option>Motorcycle</option>
                         <option>Three-wheeler</option>
                         <option>Car</option>
@@ -1260,141 +1865,181 @@ function MainApp() {
                     </div>
                   </div>
 
-                  <div className="flex gap-4 pt-4">
-                    <button onClick={submitForm} className="flex-1 py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-lg transition-all">
-                      Save With Main Compulsory Fields
+                  <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-200">
+                    <button type="button" onClick={submitForm} className="flex-1 py-3 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold rounded-xl transition-colors text-sm">
+                      Save Entry Now
                     </button>
-                    <button onClick={() => setWizardStep(2)} className="flex-1 py-4 bg-[#991b1b] hover:bg-[#7f1d1d] text-white font-bold rounded-xl shadow-lg transition-all">
-                      Continue To Sub-Options (Optional)
+                    <button type="button" onClick={() => setWizardStep(2)} className="flex-1 py-3 bg-[#8B151B] hover:bg-[#700f14] text-white font-semibold rounded-xl transition-colors text-sm inline-flex items-center justify-center gap-1.5">
+                      Continue to Sub-Options <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
               )}
 
-              {/* STEP 2: MAIN / SUB OPTIONS (NON-COMPULSORY) */}
               {wizardStep === 2 && (
-                <div className="space-y-4">
-                  <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl mb-4 text-xs text-amber-800 font-medium">
-                    Note: Sub-Options are optional right now. You can leave them blank and update them anytime later from the Dashboard.
+                <div className="space-y-5">
+                  <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-xl text-xs text-amber-800 font-medium">
+                    Sub-Options are optional right now. You can leave them blank and update them anytime from the Dashboard.
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Order Print / Reprint Date</label>
-                      <input type="date" name="orderPrintDate" value={formData.orderPrintDate} onChange={handleFormChange} className="w-full bg-slate-50 border p-3 rounded-xl font-semibold" />
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Order Print / Reprint Date</label>
+                      <input type="date" name="orderPrintDate" value={formData.orderPrintDate} onChange={handleFormChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm" />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Order Issued Date</label>
-                      <input type="date" name="orderIssuedDate" value={formData.orderIssuedDate} onChange={handleFormChange} className="w-full bg-slate-50 border p-3 rounded-xl font-semibold" />
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Order Issued Date</label>
+                      <input type="date" name="orderIssuedDate" value={formData.orderIssuedDate} onChange={handleFormChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm" />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Seizer Payment Release Date</label>
-                      <input type="date" name="seizerPaymentReleaseDate" value={formData.seizerPaymentReleaseDate} onChange={handleFormChange} className="w-full bg-slate-50 border p-3 rounded-xl font-semibold" />
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Seizer Payment Release Date</label>
+                      <input type="date" name="seizerPaymentReleaseDate" value={formData.seizerPaymentReleaseDate} onChange={handleFormChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm" />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Reprocess Request (Done Or Pending)</label>
-                      <select name="reprocessRequest" value={formData.reprocessRequest} onChange={handleFormChange} className="w-full bg-slate-50 border p-3 rounded-xl font-bold">
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Reprocess Request</label>
+                      <select name="reprocessRequest" value={formData.reprocessRequest} onChange={handleFormChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm font-medium">
                         <option value="Pending">Pending</option>
                         <option value="Done">Done</option>
                       </select>
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">H Number</label>
-                      <input type="text" name="hNumber" value={formData.hNumber} onChange={handleFormChange} placeholder="e.g. H-1199" className="w-full bg-slate-50 border p-3 rounded-xl font-mono" />
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">H Number</label>
+                      <input type="text" name="hNumber" value={formData.hNumber} onChange={handleFormChange} placeholder="e.g. H-1199" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-sm" />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Yard (Kurunegala / Offsite / Homagama)</label>
-                      <select name="yardLocation" value={(!formData.seizedDate && (!formData.handOverBy || formData.handOverBy === 'N/A')) ? '0' : formData.yardLocation} onChange={handleFormChange} disabled={!formData.seizedDate && (!formData.handOverBy || formData.handOverBy === 'N/A')} className="w-full bg-slate-50 border p-3 rounded-xl font-bold disabled:opacity-60">
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Yard Location</label>
+                      <select
+                        name="yardLocation"
+                        value={(!formData.seizedDate && (!formData.handOverBy || formData.handOverBy === 'N/A')) ? '0' : formData.yardLocation}
+                        onChange={handleFormChange}
+                        disabled={!formData.seizedDate && (!formData.handOverBy || formData.handOverBy === 'N/A')}
+                        className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm font-medium disabled:opacity-60"
+                      >
                         <option value="0">0 - Not Seized / Not Handed Over</option>
-                        <option value="Kurunegala Yard">Kurunegala</option>
-                        <option value="Homagama Yard">Homagama</option>
+                        <option value="Kurunegala Yard">Kurunegala Yard</option>
+                        <option value="Homagama Yard">Homagama Yard</option>
                         <option value="Offsite">Offsite</option>
                       </select>
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Recovery Officer</label>
-                      <input type="text" name="recoveryOfficer" value={formData.recoveryOfficer} onChange={handleFormChange} placeholder="Officer Name" className="w-full bg-slate-50 border p-3 rounded-xl" />
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Recovery Officer</label>
+                      <input type="text" name="recoveryOfficer" value={formData.recoveryOfficer} onChange={handleFormChange} placeholder="Officer Name" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm" />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Hand Over Branch (Manual Type or Pick)</label>
-                      <input 
-                        list="branches-list-options" 
-                        name="handOverBranch" 
-                        value={formData.handOverBranch} 
-                        onChange={handleFormChange} 
-                        placeholder="Type branch name..." 
-                        className="w-full bg-slate-50 border p-3 rounded-xl"
-                      />
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Hand Over Branch</label>
+                      <input list="branches-list-options" name="handOverBranch" value={formData.handOverBranch} onChange={handleFormChange} placeholder="Type branch name..." className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm" />
                       <datalist id="branches-list-options">
                         {BRANCHES_LIST.map((b, i) => <option key={i} value={b} />)}
                       </datalist>
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Yard Date</label>
-                      <input type="date" name="yardDate" value={formData.yardDate} onChange={handleFormChange} className="w-full bg-slate-50 border p-3 rounded-xl font-semibold" />
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Yard Date</label>
+                      <input type="date" name="yardDate" value={formData.yardDate} onChange={handleFormChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm" />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Order Cancel Date</label>
-                      <input type="date" name="orderCancelDate" value={formData.orderCancelDate} onChange={handleFormChange} className="w-full bg-slate-50 border p-3 rounded-xl font-semibold" />
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Order Cancel Date</label>
+                      <input type="date" name="orderCancelDate" value={formData.orderCancelDate} onChange={handleFormChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm" />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-500 uppercase">Total Seizing / Transport Payments (Rs.)</label>
-                      <input type="number" name="chargeAmount" value={formData.chargeAmount} onChange={handleFormChange} className="w-full bg-slate-50 border p-3 rounded-xl font-mono text-[#991b1b] font-bold" />
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Total Payment (Rs.)</label>
+                      <input type="number" name="chargeAmount" value={formData.chargeAmount} onChange={handleFormChange} placeholder="0" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-[#8B151B] font-bold text-sm" />
                     </div>
                   </div>
 
-                  {/* Clean labels without '(Checkbox)' */}
-                  <div className="grid grid-cols-2 gap-4 pt-2">
-                    <label className="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border cursor-pointer">
-                      <input type="checkbox" name="seizerSpecialApprove" checked={formData.seizerSpecialApprove} onChange={handleFormChange} className="w-5 h-5 accent-[#991b1b]" />
-                      <span className="text-sm font-bold text-slate-700">Seizer Payment: Special Approve</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                    <label className="flex items-center gap-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+                      <input type="checkbox" name="seizerSpecialApprove" checked={formData.seizerSpecialApprove} onChange={handleFormChange} className="w-4 h-4 accent-[#8B151B]" />
+                      <span className="text-xs font-semibold text-slate-700">Seizer Payment: Special Approve</span>
                     </label>
-                    <label className="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border cursor-pointer">
-                      <input type="checkbox" name="informToSeizer" checked={formData.informToSeizer} onChange={handleFormChange} className="w-5 h-5 accent-[#991b1b]" />
-                      <span className="text-sm font-bold text-slate-700">Inform to Seizer</span>
+                    <label className="flex items-center gap-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+                      <input type="checkbox" name="informToSeizer" checked={formData.informToSeizer} onChange={handleFormChange} className="w-4 h-4 accent-[#8B151B]" />
+                      <span className="text-xs font-semibold text-slate-700">Inform to Seizer</span>
                     </label>
-                    <label className="flex items-center gap-2 p-3 bg-rose-50 border border-rose-100 rounded-xl cursor-pointer col-span-2">
-                      <input type="checkbox" name="specialTerminationCase" checked={formData.specialTerminationCase} onChange={handleFormChange} className="w-5 h-5 accent-rose-600" />
-                      <span className="text-sm font-bold text-rose-700">Special Termination Letter Case: Inform to Mr.Athula Or Mr.Indika</span>
+                    <label className="flex items-center gap-2.5 p-3 bg-rose-50 border border-rose-200 rounded-xl cursor-pointer sm:col-span-2">
+                      <input type="checkbox" name="specialTerminationCase" checked={formData.specialTerminationCase} onChange={handleFormChange} className="w-4 h-4 accent-rose-700" />
+                      <span className="text-xs font-semibold text-rose-800">Special Termination Letter Case: Inform Mr. Athula or Mr. Indika</span>
                     </label>
                   </div>
 
-                  <div className="flex gap-4 pt-6">
-                    <button onClick={() => setWizardStep(1)} className="flex-1 py-3 bg-slate-100 text-slate-600 font-bold rounded-xl">Back to Main</button>
-                    <button onClick={submitForm} className="flex-1 py-3 bg-[#991b1b] hover:bg-[#7f1d1d] text-white font-bold rounded-xl shadow-lg transition-all">Save Full Entry</button>
+                  <div className="flex gap-3 pt-4 border-t border-slate-200">
+                    <button type="button" onClick={() => setWizardStep(1)} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm inline-flex items-center justify-center gap-1.5">
+                      <ChevronLeft className="w-4 h-4" /> Back to Main
+                    </button>
+                    <button type="button" onClick={submitForm} className="flex-1 py-3 bg-[#8B151B] hover:bg-[#700f14] text-white font-semibold rounded-xl text-sm transition-colors">
+                      Save Full Entry
+                    </button>
                   </div>
                 </div>
               )}
+              </div>
             </div>
           )}
 
           {/* SEND TO YARD TAB */}
           {activeTab === 'yardfiles' && (
-            <div className="max-w-5xl mx-auto flex gap-6">
-              <div className="w-1/2 bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
-                <h3 className="text-xl font-bold mb-4 text-slate-800">Send Files To Yard</h3>
+            <div className="max-w-6xl mx-auto space-y-6">
+              {/* Section Illustration Header */}
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid grid-cols-1 md:grid-cols-12 items-stretch">
+                <div className="md:col-span-8 p-6 flex flex-col justify-center gap-2">
+                  <div className="text-xs font-semibold text-[#8B151B]">Physical Document Dispatch</div>
+                  <h2 className="text-xl font-bold text-slate-900">Yard File Dispatch &amp; Handover Tracking</h2>
+                  <p className="text-xs text-slate-600 leading-relaxed max-w-xl">
+                    Log physical packets sent to yard locations including MTA6, ID Copies, Inventory sheets, Client Handover Letters, and HFORM records with recipient EPF verification.
+                  </p>
+                  <div className="pt-1 text-xs text-slate-500 font-mono tabular-nums">
+                    <strong className="text-slate-900">{safeYardFiles.length}</strong> recorded dispatches in vault
+                  </div>
+                </div>
+                <div className="md:col-span-4 bg-slate-50 flex items-center justify-center overflow-hidden min-h-[160px]">
+                  <img
+                    src={yardFileDispatch}
+                    alt="Legal vehicle file dispatch to yard illustration"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full max-h-48 object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                      if (e.currentTarget.nextSibling) {
+                        e.currentTarget.nextSibling.style.display = 'flex';
+                      }
+                    }}
+                  />
+                  <div className="hidden flex-col items-center justify-center p-6 text-slate-400">
+                    <Send className="w-10 h-10 text-[#8B151B]/50 mb-1.5" />
+                    <span className="text-xs font-semibold">Yard File Dispatch</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="bg-white p-6 rounded-2xl border border-slate-200">
+                  <h2 className="text-lg font-bold text-slate-900 mb-1">Send Files To Yard</h2>
+                  <p className="text-xs text-slate-500 mb-5">Record physical file dispatch and attached documents.</p>
                 <form onSubmit={submitYardDispatch} className="space-y-4">
-                  <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase">Contract No *</label>
-                    <input type="text" value={yardDispatch.contractNo} onChange={e => setYardDispatch({...yardDispatch, contractNo: e.target.value})} placeholder="WGFBA055203" className="w-full bg-slate-50 border p-3 rounded-xl font-mono uppercase font-bold" required />
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Contract No *</label>
+                      <input type="text" value={yardDispatch.contractNo} onChange={e => setYardDispatch({ ...yardDispatch, contractNo: e.target.value })} placeholder="WGFBA055203" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono uppercase font-semibold text-sm" required />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Vehicle No *</label>
+                      <input type="text" value={yardDispatch.vehicleNo} onChange={e => setYardDispatch({ ...yardDispatch, vehicleNo: e.target.value })} placeholder="SP-BJK-1182" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono uppercase font-semibold text-sm" required />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Recipient Name *</label>
+                      <input type="text" value={yardDispatch.toWhom} onChange={e => setYardDispatch({ ...yardDispatch, toWhom: e.target.value })} placeholder="Officer Name" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm" required />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">EPF No *</label>
+                      <input type="text" value={yardDispatch.epfNo} onChange={e => setYardDispatch({ ...yardDispatch, epfNo: e.target.value })} placeholder="EPF Number" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-sm" required />
+                    </div>
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase">Vehicle No *</label>
-                    <input type="text" value={yardDispatch.vehicleNo} onChange={e => setYardDispatch({...yardDispatch, vehicleNo: e.target.value})} placeholder="SP-BJK-1182" className="w-full bg-slate-50 border p-3 rounded-xl font-mono uppercase font-bold" required />
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Date Sent *</label>
+                    <input type="date" value={yardDispatch.sentDate} onChange={e => setYardDispatch({ ...yardDispatch, sentDate: e.target.value })} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm" required />
                   </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase">To Whom (Recipient Name) *</label>
-                    <input type="text" value={yardDispatch.toWhom} onChange={e => setYardDispatch({...yardDispatch, toWhom: e.target.value})} placeholder="Officer Name" className="w-full bg-slate-50 border p-3 rounded-xl font-semibold" required />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase">EPF No *</label>
-                    <input type="text" value={yardDispatch.epfNo} onChange={e => setYardDispatch({...yardDispatch, epfNo: e.target.value})} placeholder="EPF Number" className="w-full bg-slate-50 border p-3 rounded-xl font-semibold font-mono" required />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase">Date Sent *</label>
-                    <input type="date" value={yardDispatch.sentDate} onChange={e => setYardDispatch({...yardDispatch, sentDate: e.target.value})} className="w-full bg-slate-50 border p-3 rounded-xl font-semibold" required />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 pt-2">
+                  <div className="grid grid-cols-2 gap-2.5 pt-1">
                     {[
                       ['sentMTA6', 'MTA6'],
                       ['sentIDCopy', 'ID Copy'],
@@ -1402,592 +2047,1138 @@ function MainApp() {
                       ['sentClientLetter', 'Client Hand Over Letter'],
                       ['sentHFORM', 'HFORM']
                     ].map(([field, label]) => (
-                      <label key={field} className="flex items-center gap-2 p-2 bg-slate-50 rounded-lg border">
-                        <input type="checkbox" checked={Boolean(yardDispatch[field])} onChange={e => setYardDispatch(prev => ({...prev, [field]: e.target.checked}))} className="w-4 h-4 accent-[#991b1b]" />
-                        <span className="text-sm font-bold">{label}</span>
+                      <label key={field} className="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+                        <input type="checkbox" checked={Boolean(yardDispatch[field])} onChange={e => setYardDispatch(prev => ({ ...prev, [field]: e.target.checked }))} className="w-4 h-4 accent-[#8B151B]" />
+                        <span className="text-xs font-semibold text-slate-700">{label}</span>
                       </label>
                     ))}
                   </div>
-                  <button type="submit" className="w-full py-3 bg-[#991b1b] text-white font-bold rounded-xl shadow-lg mt-4 hover:bg-[#7f1d1d] transition-all">Record Dispatch</button>
+                  <button type="submit" className="w-full py-3 bg-[#8B151B] hover:bg-[#700f14] text-white font-semibold rounded-xl transition-colors text-sm">
+                    Record Dispatch
+                  </button>
                 </form>
               </div>
 
-              <div className="w-1/2 bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex flex-col">
-                <h3 className="text-lg font-bold mb-4 text-slate-800">Dispatch History</h3>
-                <div className="flex-1 overflow-y-auto space-y-3">
-                  {safeYardFiles.length === 0 ? <p className="text-slate-400 text-sm">No recorded dispatches yet.</p> : safeYardFiles.map(f => (
-                    <div key={f?.id || Math.random()} className="p-4 bg-slate-50 rounded-2xl border flex justify-between items-center">
-                      <div>
-                        <div className="font-bold text-[#991b1b]">{String(f?.contractNo || '')} - {String(f?.vehicleNo || '')}</div>
-                        <div className="text-xs text-slate-600">To: <strong>{String(f?.toWhom || '')}</strong> (EPF: {String(f?.epfNo || '')})</div>
-                        <div className="text-[10px] text-slate-400">{String(f?.sentDate || '')} | {String(f?.docs || '')}</div>
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 flex flex-col">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-lg font-bold text-slate-900">Dispatch History</h2>
+                  <span className="text-xs font-mono text-slate-500">{safeYardFiles.length} logged</span>
+                </div>
+                <div className="flex-1 overflow-y-auto space-y-3 max-h-[520px]">
+                  {safeYardFiles.length === 0 ? (
+                    <div className="py-12 text-center text-xs text-slate-400">No recorded dispatches yet.</div>
+                  ) : (
+                    safeYardFiles.map(f => (
+                      <div key={f?.id} className="p-4 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-start gap-3">
+                        <div>
+                          <div className="font-mono font-bold text-sm text-[#8B151B]">
+                            {String(f?.contractNo || '')} · {String(f?.vehicleNo || '')}
+                          </div>
+                          <div className="text-xs text-slate-700 mt-1">
+                            To: <strong>{String(f?.toWhom || '')}</strong> · EPF: <span className="font-mono">{String(f?.epfNo || '')}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-1">
+                            {String(f?.sentDate || 'No Date')} · {String(f?.docs || 'No Docs Marked')}
+                          </div>
+                        </div>
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                       </div>
-                      <Icon name="check" className="w-5 h-5 text-emerald-500" />
-                    </div>
-                  ))}
+                    ))
+                  )}
+                </div>
                 </div>
               </div>
             </div>
           )}
 
-          {/* SEIZER REGISTER (MENU 2) */}
+          {/* SEIZER REGISTER TAB */}
           {activeTab === 'seizers' && (
-            <div className="max-w-4xl mx-auto flex gap-6">
-              <div className="w-1/2 bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
-                <h3 className="text-xl font-bold mb-4 text-slate-800">Register New Seizer</h3>
+            <div className="max-w-6xl mx-auto space-y-6">
+              {/* Section Illustration Header */}
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid grid-cols-1 md:grid-cols-12 items-stretch">
+                <div className="md:col-span-8 p-6 flex flex-col justify-center gap-2">
+                  <div className="text-xs font-semibold text-[#8B151B]">KYC &amp; Payment Registry</div>
+                  <h2 className="text-xl font-bold text-slate-900">Seizer Directory &amp; Document Vault</h2>
+                  <p className="text-xs text-slate-600 leading-relaxed max-w-xl">
+                    Maintain verified seizer NIC records, contact numbers, bank account details, passbook scans, and portrait photos with automatic compression and persistent local storage.
+                  </p>
+                  <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 font-mono tabular-nums">
+                    <span><strong className="text-slate-900">{safeSeizers.length}</strong> registered seizers</span>
+                    <span aria-hidden="true">·</span>
+                    <span><strong className="text-emerald-700">{safeSeizers.filter(s => s?.photo).length}</strong> photos</span>
+                    <span aria-hidden="true">·</span>
+                    <span><strong className="text-slate-900">{safeSeizers.filter(s => s?.passbookImg).length}</strong> passbooks</span>
+                  </div>
+                </div>
+                <div className="md:col-span-4 bg-slate-50 flex items-center justify-center overflow-hidden min-h-[160px]">
+                  <img
+                    src={seizerVaultRegistry}
+                    alt="Seizer verification registry and bank passbook vault illustration"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full max-h-48 object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                      if (e.currentTarget.nextSibling) {
+                        e.currentTarget.nextSibling.style.display = 'flex';
+                      }
+                    }}
+                  />
+                  <div className="hidden flex-col items-center justify-center p-6 text-slate-400">
+                    <Users className="w-10 h-10 text-[#8B151B]/50 mb-1.5" />
+                    <span className="text-xs font-semibold">Seizer Registry Vault</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* Register New Seizer Form */}
+                <div className="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 h-fit">
+                  <h2 className="text-lg font-bold text-slate-900 mb-1">Register New Seizer</h2>
+                  <p className="text-xs text-slate-500 mb-5">Photos and passbook scans are compressed automatically and saved permanently.</p>
+
                 <form onSubmit={submitNewSeizer} className="space-y-4">
                   <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase">1. Seizer Name *</label>
-                    <input type="text" value={newSeizer.name} onChange={e => setNewSeizer({...newSeizer, name: e.target.value})} placeholder="Mr. A.B. Perera" className="w-full bg-slate-50 border p-3 rounded-xl font-semibold" required />
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">1. Seizer Name *</label>
+                    <input
+                      type="text"
+                      value={newSeizer.name}
+                      onChange={e => setNewSeizer({ ...newSeizer, name: e.target.value })}
+                      placeholder="Mr. A.B. Perera"
+                      className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm font-medium focus:outline-none focus:border-[#8B151B]"
+                      required
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">2. Seizer NIC *</label>
+                      <input
+                        type="text"
+                        value={newSeizer.nic}
+                        onChange={e => setNewSeizer({ ...newSeizer, nic: e.target.value })}
+                        placeholder="851234567v"
+                        className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-sm focus:outline-none focus:border-[#8B151B]"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Contact Phone</label>
+                      <input
+                        type="text"
+                        value={newSeizer.phone}
+                        onChange={e => setNewSeizer({ ...newSeizer, phone: e.target.value })}
+                        placeholder="07XXXXXXXX"
+                        className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-sm focus:outline-none focus:border-[#8B151B]"
+                      />
+                    </div>
                   </div>
                   <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase">2. Seizer NIC *</label>
-                    <input type="text" value={newSeizer.nic} onChange={e => setNewSeizer({...newSeizer, nic: e.target.value})} placeholder="851234567v" className="w-full bg-slate-50 border p-3 rounded-xl font-mono uppercase font-semibold" required />
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">3. Bank Account Number *</label>
+                    <input
+                      type="text"
+                      value={newSeizer.accountNo}
+                      onChange={e => setNewSeizer({ ...newSeizer, accountNo: e.target.value })}
+                      placeholder="Bank Account Number"
+                      className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-sm focus:outline-none focus:border-[#8B151B]"
+                      required
+                    />
                   </div>
+
+                  {/* Passbook Upload + Live Preview */}
                   <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase">Contact Phone</label>
-                    <input type="text" value={newSeizer.phone} onChange={e => setNewSeizer({...newSeizer, phone: e.target.value})} placeholder="07XXXXXXXX" className="w-full bg-slate-50 border p-3 rounded-xl font-semibold" />
+                    <label className="text-xs font-semibold text-slate-600 block mb-1.5">Passbook Image Upload</label>
+                    {newSeizer.passbookImg && (
+                      <div className="mb-2 flex items-center gap-3 p-2 bg-slate-50 rounded-xl border border-slate-200">
+                        <img
+                          src={newSeizer.passbookImg}
+                          alt="Passbook preview"
+                          className="w-16 h-12 rounded-lg object-cover border border-slate-200 cursor-pointer"
+                          onClick={() => setPreviewImage({ src: newSeizer.passbookImg, title: 'Passbook Preview' })}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="text-xs font-semibold text-emerald-700">Passbook image attached</div>
+                          <div className="text-[11px] text-slate-500">Compressed & ready to save</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewSeizer(prev => ({ ...prev, passbookImg: '' }));
+                            if (passbookInputRef.current) passbookInputRef.current.value = '';
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
+                          title="Remove image"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                    <input
+                      ref={passbookInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={e => handleFileUploadAsBase64(e, 'passbookImg', false)}
+                      className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-rose-50 file:text-[#8B151B] hover:file:bg-rose-100 cursor-pointer"
+                    />
                   </div>
+
+                  {/* Seizer Photo Upload + Live Preview */}
                   <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase">3. Account Number (with Passbook Image) *</label>
-                    <input type="text" value={newSeizer.accountNo} onChange={e => setNewSeizer({...newSeizer, accountNo: e.target.value})} placeholder="Bank Account Number" className="w-full bg-slate-50 border p-3 rounded-xl font-mono" required />
+                    <label className="text-xs font-semibold text-slate-600 block mb-1.5">4. Seizer Photo Upload</label>
+                    {newSeizer.photo && (
+                      <div className="mb-2 flex items-center gap-3 p-2 bg-slate-50 rounded-xl border border-slate-200">
+                        <img
+                          src={newSeizer.photo}
+                          alt="Seizer preview"
+                          className="w-12 h-12 rounded-lg object-cover border border-slate-200 cursor-pointer"
+                          onClick={() => setPreviewImage({ src: newSeizer.photo, title: 'Seizer Photo Preview' })}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="text-xs font-semibold text-emerald-700">Seizer photo attached</div>
+                          <div className="text-[11px] text-slate-500">Compressed & ready to save</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNewSeizer(prev => ({ ...prev, photo: '' }));
+                            if (photoInputRef.current) photoInputRef.current.value = '';
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
+                          title="Remove photo"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+                    <input
+                      ref={photoInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={e => handleFileUploadAsBase64(e, 'photo', false)}
+                      className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-rose-50 file:text-[#8B151B] hover:file:bg-rose-100 cursor-pointer"
+                    />
                   </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase">Passbook Image Upload</label>
-                    <input type="file" accept="image/*" onChange={e => handleFileUploadAsBase64(e, 'passbookImg', false)} className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-red-50 file:text-[#991b1b]" />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-500 uppercase">4. Seizer Photo Upload</label>
-                    <input type="file" accept="image/*" onChange={e => handleFileUploadAsBase64(e, 'photo', false)} className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-red-50 file:text-[#991b1b]" />
-                  </div>
-                  <button type="submit" className="w-full py-3 bg-[#991b1b] text-white font-bold rounded-xl shadow-lg mt-2 hover:bg-[#7f1d1d]">Register New Seizer</button>
+
+                  <button
+                    type="submit"
+                    disabled={Boolean(uploadingField)}
+                    className="w-full py-3 bg-[#8B151B] hover:bg-[#700f14] disabled:opacity-60 text-white font-semibold rounded-xl transition-colors text-sm flex items-center justify-center gap-2"
+                  >
+                    {uploadingField ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" /> Processing Image...
+                      </>
+                    ) : (
+                      'Register New Seizer'
+                    )}
+                  </button>
                 </form>
               </div>
 
-              <div className="w-1/2 bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex flex-col">
-                <div className="flex justify-between items-center mb-4">
-                  <h3 className="text-lg font-bold text-slate-800">Registered Seizers Vault</h3>
-                  <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                    {safeSeizers.length} Stored Permanently
-                  </span>
+              {/* Registered Seizers Vault */}
+              <div className="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 flex flex-col">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900">Registered Seizers Vault</h2>
+                    <p className="text-xs text-slate-500 font-mono tabular-nums">{safeSeizers.length} seizer(s) stored permanently</p>
+                  </div>
+                  <div className="relative w-full sm:w-56">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={seizerSearch}
+                      onChange={(e) => setSeizerSearch(e.target.value)}
+                      placeholder="Filter name, NIC, acc..."
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:border-[#8B151B]"
+                    />
+                  </div>
                 </div>
-                <div className="flex-1 overflow-y-auto space-y-3">
-                  {safeSeizers.map(s => (
-                    <div key={s?.id || Math.random()} className="p-4 bg-slate-50 rounded-2xl border flex items-center justify-between gap-3 hover:shadow-sm transition-all">
-                      <div className="flex items-center gap-3">
+
+                <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
+                  {filteredSeizers.map(s => (
+                    <div key={s?.id} className="p-4 bg-slate-50/80 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-slate-300 transition-colors">
+                      <div className="flex items-center gap-3.5 min-w-0">
                         {s?.photo ? (
-                          <img src={s.photo} alt="Seizer" className="w-12 h-12 rounded-xl object-cover border" />
+                          <img
+                            src={s.photo}
+                            alt={s.name}
+                            onClick={() => setPreviewImage({ src: s.photo, title: `${s.name} — Photo` })}
+                            className="w-14 h-14 rounded-xl object-cover border border-slate-200 cursor-pointer shrink-0 hover:opacity-90"
+                          />
                         ) : (
-                          <div className="w-12 h-12 rounded-xl bg-red-100 text-[#991b1b] flex items-center justify-center font-bold">
+                          <div className="w-14 h-14 rounded-xl bg-rose-100 text-[#8B151B] flex items-center justify-center font-bold text-lg shrink-0">
                             {s?.name?.charAt(0) || 'S'}
                           </div>
                         )}
-                        <div>
-                          <div className="font-bold text-slate-800">{String(s?.name || '')}</div>
-                          <div className="text-xs font-mono text-slate-500">NIC: {String(s?.nic || '')}</div>
-                          <div className="text-xs text-slate-400">Acc: {String(s?.accountNo || 'Not Added')}</div>
-                          {s?.passbookImg && (
-                            <span className="inline-block mt-1 text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                              Passbook Attached
-                            </span>
-                          )}
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 text-sm truncate">{String(s?.name || '')}</div>
+                          <div className="text-xs text-slate-600 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono">
+                            <span>NIC: {String(s?.nic || '')}</span>
+                            {s?.phone && (
+                              <>
+                                <span className="text-slate-300">·</span>
+                                <span className="inline-flex items-center gap-1"><Phone className="w-3 h-3" /> {s.phone}</span>
+                              </>
+                            )}
+                          </div>
+                          <div className="text-xs text-slate-500 mt-0.5 font-mono">
+                            Acc: {String(s?.accountNo || 'Not Added')}
+                          </div>
                         </div>
                       </div>
-                      
-                      <button
-                        onClick={() => setEditingSeizer({ ...s })}
-                        className="px-3 py-1.5 bg-white border border-slate-200 text-[#991b1b] hover:bg-[#991b1b] hover:text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1 shadow-sm"
-                        title="Upload Photo or Passbook for this Seizer"
-                      >
-                        <Icon name="camera" className="w-3.5 h-3.5" /> Upload/Edit
-                      </button>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {s?.passbookImg && (
+                          <button
+                            type="button"
+                            onClick={() => setPreviewImage({ src: s.passbookImg, title: `${s.name} — Bank Passbook` })}
+                            className="px-3 py-1.5 bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+                          >
+                            <ImageIcon className="w-3.5 h-3.5" /> Passbook
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setEditingSeizer({ ...s })}
+                          className="px-3 py-1.5 bg-white border border-slate-200 text-[#8B151B] hover:bg-[#8B151B] hover:text-white rounded-xl text-xs font-semibold transition-colors inline-flex items-center gap-1.5"
+                        >
+                          <Camera className="w-3.5 h-3.5" /> Edit / Photos
+                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => requestDeleteSeizer(s)}
+                            className="p-1.5 text-slate-400 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors"
+                            title="Delete Seizer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
+                  {filteredSeizers.length === 0 && (
+                    <div className="py-10 text-center text-xs text-slate-400">No seizers found matching search.</div>
+                  )}
+                  </div>
                 </div>
               </div>
             </div>
           )}
 
-          {/* SETTINGS / DATA RESET */}
+          {/* SETTINGS & BACKUP TAB */}
           {activeTab === 'settings' && isAdmin && (
-            <div className="max-w-2xl mx-auto bg-white p-8 rounded-3xl shadow-sm border border-slate-100 space-y-6">
-              <div>
-                <h2 className="text-2xl font-bold mb-1 text-slate-800">System Management</h2>
-                <p className="text-xs text-slate-400">Standard resets preserve your persistent seizer database.</p>
+            <div className="max-w-4xl mx-auto space-y-6">
+              {/* Section Illustration Header */}
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden grid grid-cols-1 md:grid-cols-12 items-stretch">
+                <div className="md:col-span-8 p-6 flex flex-col justify-center gap-2">
+                  <div className="text-xs font-semibold text-[#8B151B]">Local Vault &amp; Data Integrity</div>
+                  <h2 className="text-xl font-bold text-slate-900">System Management &amp; Backups</h2>
+                  <p className="text-xs text-slate-600 leading-relaxed max-w-xl">
+                    All records, yard dispatches, and compressed seizer photos are persisted locally in IndexedDB and LocalStorage. Export JSON archives regularly for offsite safekeeping.
+                  </p>
+                  <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 font-mono tabular-nums">
+                    <span><strong className="text-slate-900">{safeData.length}</strong> entries</span>
+                    <span aria-hidden="true">·</span>
+                    <span><strong className="text-slate-900">{safeSeizers.length}</strong> seizers</span>
+                    <span aria-hidden="true">·</span>
+                    <span><strong className="text-slate-900">{safeYardFiles.length}</strong> dispatches</span>
+                  </div>
+                </div>
+                <div className="md:col-span-4 bg-slate-50 flex items-center justify-center overflow-hidden min-h-[160px]">
+                  <img
+                    src={vaultBackupArchive}
+                    alt="Digital archive vault and JSON backup protection illustration"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full max-h-48 object-cover"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                      if (e.currentTarget.nextSibling) {
+                        e.currentTarget.nextSibling.style.display = 'flex';
+                      }
+                    }}
+                  />
+                  <div className="hidden flex-col items-center justify-center p-6 text-slate-400">
+                    <Database className="w-10 h-10 text-[#8B151B]/50 mb-1.5" />
+                    <span className="text-xs font-semibold">Vault Archive</span>
+                  </div>
+                </div>
               </div>
 
-              {/* Standard Reset */}
-              <div className="bg-amber-50 border border-amber-200 p-6 rounded-2xl">
-                <h3 className="text-base font-bold text-amber-800">Reset Journal Records Only</h3>
-                <p className="text-xs text-amber-700 mt-1 mb-4">This resets journal entries to default Excel data. All registered Seizers, photos, and bank accounts are safely preserved.</p>
-                <button 
-                  onClick={() => {
-                    if (window.confirm("Reset journal records to default Excel data? (Seizers Vault will be preserved)")) {
-                      try {
-                        localStorage.removeItem('wgYard_final_red_v35');
-                        localStorage.removeItem('wgYardFiles_final_red_v35');
-                      } catch(e) {}
-                      setData(INITIAL_RECORDS);
-                      setYardFiles([]);
-                      alert("Journal records reset. Seizers Vault preserved!");
-                    }
-                  }} 
-                  className="px-6 py-2.5 bg-amber-600 text-white font-bold rounded-xl shadow-md hover:bg-amber-700 transition-all text-xs"
+              <div className="bg-white p-6 lg:p-8 rounded-2xl border border-slate-200 space-y-6">
+
+              <div className="bg-slate-50 border border-slate-200 p-5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Full JSON Backup & Restore</h3>
+                  <p className="text-xs text-slate-600 mt-1">
+                    Includes all journal records, seizer bank details, photos, and yard dispatches.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={exportFullBackup}
+                    className="px-4 py-2 bg-slate-900 text-white font-semibold rounded-xl text-xs hover:bg-slate-800 transition-colors inline-flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Download Backup
+                  </button>
+                  <input type="file" ref={backupInputRef} accept=".json" onChange={handleBackupRestore} className="hidden" />
+                  <button
+                    type="button"
+                    onClick={() => backupInputRef.current?.click()}
+                    className="px-4 py-2 bg-white border border-slate-300 text-slate-700 font-semibold rounded-xl text-xs hover:bg-slate-100 transition-colors inline-flex items-center gap-1.5"
+                  >
+                    <Upload className="w-3.5 h-3.5" /> Restore
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-amber-50 border border-amber-200 p-5 rounded-xl">
+                <h3 className="text-sm font-bold text-amber-900">Reset Journal Records Only</h3>
+                <p className="text-xs text-amber-800 mt-1 mb-4">
+                  Resets journal entries to default seed data. All registered Seizers, photos, and bank accounts are safely preserved.
+                </p>
+                <button
+                  type="button"
+                  onClick={requestResetRecordsOnly}
+                  className="px-5 py-2 bg-amber-600 text-white font-semibold rounded-xl hover:bg-amber-700 transition-colors text-xs"
                 >
                   Reset Records Only
                 </button>
               </div>
 
-              {/* Admin Hard Factory Reset */}
-              <div className="bg-rose-50 border border-rose-200 p-6 rounded-2xl">
-                <h3 className="text-base font-bold text-rose-700">Admin Hard Factory Reset</h3>
-                <p className="text-xs text-rose-600 mt-1 mb-4">Danger: Permanently wipes all journal records AND all seizer bank details & photos from local storage.</p>
-                <button 
-                  onClick={() => {
-                    const pass = window.prompt("Enter Admin Password (901001) to confirm Hard Factory Reset:");
-                    if (pass === '901001') {
-                      try { localStorage.clear(); } catch(e) {}
-                      setData(INITIAL_RECORDS);
-                      setSeizers(INITIAL_SEIZERS);
-                      setYardFiles([]);
-                      alert("Hard factory reset complete! All data restored to clean state.");
-                    } else if (pass !== null) {
-                      alert("Incorrect admin password. Action aborted.");
-                    }
-                  }} 
-                  className="px-6 py-2.5 bg-[#991b1b] text-white font-bold rounded-xl shadow-md hover:bg-[#7f1d1d] transition-all text-xs"
+              <div className="bg-rose-50 border border-rose-200 p-5 rounded-xl">
+                <h3 className="text-sm font-bold text-rose-900">Admin Hard Factory Reset</h3>
+                <p className="text-xs text-rose-700 mt-1 mb-4">
+                  Danger: Permanently wipes all journal records, yard dispatches, and all seizer bank details and photos.
+                </p>
+                <button
+                  type="button"
+                  onClick={requestHardFactoryReset}
+                  className="px-5 py-2 bg-[#8B151B] text-white font-semibold rounded-xl hover:bg-[#700f14] transition-colors text-xs"
                 >
                   Execute Hard Factory Reset
                 </button>
               </div>
+              </div>
             </div>
           )}
-
         </div>
       </main>
 
-      {/* POPUP CARD MODAL - Full Details on Click */}
+      {/* POPUP DETAILS MODAL */}
       {selectedRecord && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 animate-in fade-in zoom-in-95">
-            <div className="p-6 border-b border-slate-100 flex justify-between items-center sticky top-0 bg-white/95 backdrop-blur z-10">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-red-50 text-[#991b1b] flex items-center justify-center font-bold">
-                  <Icon name="dashboard" className="w-5 h-5 text-[#991b1b]" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-black text-slate-800">Contract: {selectedRecord.contractNo}</h3>
-                  <p className="text-xs text-slate-400 font-mono">Vehicle No: {selectedRecord.vehicleNo}</p>
-                </div>
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200">
+            <div className="px-6 py-4 border-b border-slate-200 flex justify-between items-center sticky top-0 bg-white z-10">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 font-mono">Contract: {selectedRecord.contractNo}</h3>
+                <p className="text-xs text-slate-500 font-mono">Vehicle No: {selectedRecord.vehicleNo} · {selectedRecord.vehicleType}</p>
               </div>
               <div className="flex items-center gap-2">
-                <button 
+                <button
                   onClick={() => {
                     setEditingRecord({ ...selectedRecord });
                     setSelectedRecord(null);
                   }}
-                  className="px-4 py-2 bg-red-50 text-[#991b1b] rounded-xl text-xs font-bold hover:bg-[#991b1b] hover:text-white transition-all flex items-center gap-1.5 border border-red-100"
+                  className="px-3.5 py-2 bg-[#8B151B] text-white rounded-xl text-xs font-semibold hover:bg-[#700f14] transition-colors inline-flex items-center gap-1.5"
                 >
-                  <Icon name="edit" className="w-4 h-4" /> Edit Sub-Options
+                  <Pencil className="w-3.5 h-3.5" /> Edit Record
                 </button>
-                <button 
-                  onClick={() => setSelectedRecord(null)} 
-                  className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 transition-all"
+                <button
+                  onClick={() => setSelectedRecord(null)}
+                  className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors"
                 >
-                  <Icon name="close" className="w-5 h-5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            <div className="p-8 space-y-6">
-              <div className="flex flex-wrap gap-2 pb-4 border-b">
-                <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                  selectedRecord.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+            <div className="p-6 space-y-6">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 pb-4 border-b border-slate-200">
+                <span className={`font-bold ${
+                  getOrderExpiryInfo(selectedRecord.orderPrintDate, selectedRecord.status, selectedRecord.orderCancelDate).status === 'ACTIVE'
+                    ? 'text-emerald-700'
+                    : selectedRecord.status === 'CANCELED'
+                      ? 'text-slate-600'
+                      : 'text-rose-700'
                 }`}>
-                  Status: {selectedRecord.status}
+                  Status: {getOrderExpiryInfo(selectedRecord.orderPrintDate, selectedRecord.status, selectedRecord.orderCancelDate).status}
                 </span>
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-[#991b1b]">
-                  Method: {selectedRecord.actionType}
+                <span className="text-slate-300">·</span>
+                <span>Method: <strong className="text-slate-900">{selectedRecord.actionType}</strong></span>
+                <span className="text-slate-300">·</span>
+                <span>Charge: <strong className="text-slate-900">{selectedRecord.chargeType || 'Seizing Charge'}</strong></span>
+                <span className="text-slate-300">·</span>
+                <span>
+                  Audit:{' '}
+                  {getPendingSubOptionsCount(selectedRecord) > 0 ? (
+                    <strong className="text-amber-700">{getPendingSubOptionsCount(selectedRecord)} Pending</strong>
+                  ) : (
+                    <strong className="text-emerald-700">Complete</strong>
+                  )}
                 </span>
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700">
-                  Charge: {selectedRecord.chargeType || 'Seizing Charge'}
-                </span>
-                <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
-                  Category: {selectedRecord.vehicleType}
-                </span>
-                {getPendingSubOptionsCount(selectedRecord) > 0 ? (
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
-                    Sub-Options: {getPendingSubOptionsCount(selectedRecord)} Pending
-                  </span>
-                ) : (
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">
-                    Sub-Options: Complete
-                  </span>
-                )}
               </div>
 
               <div>
-                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">1. Order & Client Details (Main)</h4>
-                <div className="grid grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border text-sm">
+                <h4 className="text-xs font-bold text-slate-500 mb-2.5">1. Order & Client Details</h4>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Client Name</span>
-                    <strong className="text-slate-700">{selectedRecord.clientName || 'N/A'}</strong>
+                    <span className="text-slate-500 block">Client Name</span>
+                    <strong className="text-slate-900 text-sm">{selectedRecord.clientName || 'N/A'}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Serial No (Order)</span>
-                    <strong className="font-mono text-slate-700">{selectedRecord.serialNo || 'N/A'}</strong>
+                    <span className="text-slate-500 block">Serial No (Order)</span>
+                    <strong className="font-mono text-slate-900">{selectedRecord.serialNo || 'N/A'}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Seizer Name</span>
-                    <strong className="text-slate-700">{selectedRecord.seizerName || 'N/A'}</strong>
+                    <span className="text-slate-500 block">Seizer Name</span>
+                    <strong className="text-slate-900">{selectedRecord.seizerName || 'N/A'}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Seizer ID (NIC)</span>
-                    <strong className="font-mono text-slate-700">{selectedRecord.seizerID || 'N/A'}</strong>
+                    <span className="text-slate-500 block">Seizer ID (NIC)</span>
+                    <strong className="font-mono text-slate-900">{selectedRecord.seizerID || 'N/A'}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Seized Date</span>
-                    <strong className="text-slate-700">{selectedRecord.seizedDate || 'N/A'}</strong>
+                    <span className="text-slate-500 block">Seized Date</span>
+                    <strong className="font-mono text-slate-900">{selectedRecord.seizedDate || 'N/A'}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Order Status</span>
-                    <strong className="text-slate-700">{selectedRecord.status}</strong>
+                    <span className="text-slate-500 block">Documents</span>
+                    <strong className="text-slate-900">{selectedRecord.docs || 'None'}</strong>
                   </div>
                 </div>
               </div>
 
               <div>
-                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">2. Handover & Release Information (Main)</h4>
-                <div className="grid grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border text-sm">
+                <h4 className="text-xs font-bold text-slate-500 mb-2.5">2. Handover & Release Information</h4>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Hand Over By</span>
-                    <strong className="text-slate-700">{selectedRecord.handOverBy || 'N/A'}</strong>
+                    <span className="text-slate-500 block">Hand Over By</span>
+                    <strong className="text-slate-900">{selectedRecord.handOverBy || 'N/A'}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Hand Over Date</span>
-                    <strong className="text-slate-700">{selectedRecord.handOverDate || 'N/A'}</strong>
+                    <span className="text-slate-500 block">Hand Over Date</span>
+                    <strong className="font-mono text-slate-900">{selectedRecord.handOverDate || 'N/A'}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Vehicle Status</span>
-                    <strong className="text-slate-700">{selectedRecord.vehicleCondition || 'N/A'}</strong>
+                    <span className="text-slate-500 block">Vehicle Status</span>
+                    <strong className="text-slate-900">{selectedRecord.vehicleCondition || 'N/A'}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Release Type</span>
-                    <strong className="text-slate-700">{selectedRecord.releaseType || 'Not Selected'}</strong>
+                    <span className="text-slate-500 block">Release Type</span>
+                    <strong className="text-slate-900">{selectedRecord.releaseType || 'Not Selected'}</strong>
                   </div>
                 </div>
               </div>
 
               <div>
-                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">3. Movement & Yard Sub-Options</h4>
-                <div className="grid grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border text-sm">
+                <h4 className="text-xs font-bold text-slate-500 mb-2.5">3. Movement & Yard Sub-Options</h4>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Order Print / Reprint Date</span>
-                    <strong className="text-slate-700">{selectedRecord.orderPrintDate || <span className="text-amber-600 font-bold">Pending</span>}</strong>
+                    <span className="text-slate-500 block">Order Print Date</span>
+                    <strong className="font-mono text-slate-900">{selectedRecord.orderPrintDate || <span className="text-amber-700">Pending</span>}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Order Issued Date</span>
-                    <strong className="text-slate-700">{selectedRecord.orderIssuedDate || <span className="text-amber-600 font-bold">Pending</span>}</strong>
+                    <span className="text-slate-500 block">Order Issued Date</span>
+                    <strong className="font-mono text-slate-900">{selectedRecord.orderIssuedDate || <span className="text-amber-700">Pending</span>}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Yard Location</span>
-                    <strong className="text-slate-700">{selectedRecord.yardLocation || 'N/A'}</strong>
+                    <span className="text-slate-500 block">Yard Location</span>
+                    <strong className="text-slate-900">{selectedRecord.yardLocation === '0' ? 'Not In Yard' : (selectedRecord.yardLocation || 'N/A')}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Hand Over Branch</span>
-                    <strong className="text-slate-700">{selectedRecord.handOverBranch || <span className="text-slate-400 font-normal">None</span>}</strong>
+                    <span className="text-slate-500 block">Hand Over Branch</span>
+                    <strong className="text-slate-900">{selectedRecord.handOverBranch || 'None'}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">H Number</span>
-                    <strong className="font-mono text-slate-700">{selectedRecord.hNumber || <span className="text-amber-600 font-bold">Pending</span>}</strong>
+                    <span className="text-slate-500 block">H Number</span>
+                    <strong className="font-mono text-slate-900">{selectedRecord.hNumber || <span className="text-amber-700">Pending</span>}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Recovery Officer</span>
-                    <strong className="text-slate-700">{selectedRecord.recoveryOfficer || <span className="text-amber-600 font-bold">Pending</span>}</strong>
+                    <span className="text-slate-500 block">Recovery Officer</span>
+                    <strong className="text-slate-900">{selectedRecord.recoveryOfficer || <span className="text-amber-700">Pending</span>}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Yard Date</span>
-                    <strong className="text-slate-700">{selectedRecord.yardDate || <span className="text-amber-600 font-bold">Pending</span>}</strong>
+                    <span className="text-slate-500 block">Yard Date</span>
+                    <strong className="font-mono text-slate-900">{selectedRecord.yardDate || <span className="text-amber-700">Pending</span>}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Order Cancel Date</span>
-                    <strong className="text-slate-700">{selectedRecord.orderCancelDate || <span className="text-slate-400 font-normal">None</span>}</strong>
+                    <span className="text-slate-500 block">Order Cancel Date</span>
+                    <strong className="font-mono text-slate-900">{selectedRecord.orderCancelDate || 'None'}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Reprocess Request</span>
-                    <strong className="text-slate-700">{selectedRecord.reprocessRequest || 'Pending'}</strong>
+                    <span className="text-slate-500 block">Reprocess Request</span>
+                    <strong className="text-slate-900">{selectedRecord.reprocessRequest || 'Pending'}</strong>
                   </div>
                 </div>
               </div>
 
               <div>
-                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">4. Financials & Sub-Option Approvals</h4>
-                <div className="grid grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border text-sm">
+                <h4 className="text-xs font-bold text-slate-500 mb-2.5">4. Financials & Approvals</h4>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Payment ({selectedRecord.chargeType || 'Fee'})</span>
-                    <strong className="font-mono text-[#991b1b] text-base">
-                      Rs. {parseFloat(String(selectedRecord.chargeAmount || '0').replace(/,/g, '')).toLocaleString()}
-                    </strong>
+                    <span className="text-slate-500 block">Payment ({selectedRecord.chargeType || 'Fee'})</span>
+                    <strong className="font-mono text-[#8B151B] text-base">Rs. {formatCurrency(selectedRecord.chargeAmount)}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Seizer Payment: Special Approve</span>
-                    <strong className="text-slate-700">{selectedRecord.seizerSpecialApprove ? 'Yes' : 'No'}</strong>
+                    <span className="text-slate-500 block">Client Paid / Seizer Status</span>
+                    <strong className="text-slate-900">{selectedRecord.clientPaid || 'No'} · {selectedRecord.seizerPaymentStatus || 'Pending'}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Payment Release Date</span>
-                    <strong className="text-slate-700">{selectedRecord.seizerPaymentReleaseDate || <span className="text-amber-600 font-bold">Pending</span>}</strong>
+                    <span className="text-slate-500 block">Payment Release Date</span>
+                    <strong className="font-mono text-slate-900">{selectedRecord.seizerPaymentReleaseDate || <span className="text-amber-700">Pending</span>}</strong>
                   </div>
                   <div>
-                    <span className="text-xs text-slate-400 block font-medium">Inform to Seizer</span>
-                    <strong className="text-slate-700">{selectedRecord.informToSeizer ? 'Yes' : 'No'}</strong>
+                    <span className="text-slate-500 block">Special Approve</span>
+                    <strong className="text-slate-900">{selectedRecord.seizerSpecialApprove ? 'Yes' : 'No'}</strong>
                   </div>
-                  <div className="col-span-2">
-                    <span className="text-xs text-slate-400 block font-medium">Special Termination Letter Case</span>
-                    <strong className="text-slate-700">{selectedRecord.specialTerminationCase ? 'Informed to Mr.Athula Or Mr.Indika' : 'None'}</strong>
+                  <div>
+                    <span className="text-slate-500 block">Inform to Seizer</span>
+                    <strong className="text-slate-900">{selectedRecord.informToSeizer ? 'Yes' : 'No'}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Special Termination</span>
+                    <strong className="text-slate-900">{selectedRecord.specialTerminationCase ? 'Inform Mr. Athula / Mr. Indika' : 'None'}</strong>
                   </div>
                 </div>
               </div>
-
-            </div>
-
-            <div className="p-6 border-t border-slate-100 flex justify-end">
-              <button 
-                onClick={() => setSelectedRecord(null)}
-                className="px-6 py-2.5 bg-slate-800 text-white rounded-xl text-sm font-bold hover:bg-slate-700 transition-all"
-              >
-                Close
-              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* EDIT & UPDATE SUB-OPTIONS MODAL */}
+      {/* FULL EDIT RECORD & SUB-OPTIONS MODAL */}
       {editingRecord && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-100 p-8">
-            <div className="flex justify-between items-center mb-6 pb-4 border-b">
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 p-6 lg:p-8">
+            <div className="flex justify-between items-center mb-5 pb-4 border-b border-slate-200">
               <div>
-                <h3 className="text-xl font-bold text-slate-800">Update Sub-Options</h3>
-                <p className="text-xs text-slate-400 font-mono">Contract: {editingRecord.contractNo} | Vehicle: {editingRecord.vehicleNo}</p>
+                <h3 className="text-lg font-bold text-slate-900">Edit Journal Entry & Sub-Options</h3>
+                <p className="text-xs text-slate-500 font-mono">
+                  {editingRecord.contractNo} · {editingRecord.vehicleNo}
+                </p>
               </div>
-              <button onClick={() => setEditingRecord(null)} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
-                <Icon name="close" className="w-4 h-4" />
+              <button onClick={() => setEditingRecord(null)} className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600">
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Charge Type</label>
-                  <select name="chargeType" value={editingRecord.chargeType || 'Seizing Charge'} onChange={handleEditChange} className="w-full bg-slate-50 border p-3 rounded-xl text-sm font-bold text-[#991b1b]">
-                    <option value="Transport Charge">Transport Charge (Handover)</option>
-                    <option value="Seizing Charge">Seizing Charge (Seized)</option>
-                    <option value="Transport / Seizing">Transport / Seizing</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Hand Over By / Received From</label>
-                  <select name="handOverBy" value={editingRecord.handOverBy || ''} onChange={handleEditChange} className="w-full bg-slate-50 border p-3 rounded-xl text-sm font-bold">
-                    <option value="">N/A / Not Yet Handed Over</option>
-                    <option value="Client">Client</option>
-                    <option value="3rd Party">3rd Party</option>
-                    <option value="Guarantor">Guarantor</option>
-                    <option value="Other Party">Other Party</option>
-                    <option value="Other">Other (Legacy)</option>
-                    <option value="Police">Police</option>
-                    <option value="Court">Court</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Vehicle Status</label>
-                  <select name="vehicleCondition" value={editingRecord.vehicleCondition || ''} onChange={handleEditChange} className="w-full bg-slate-50 border p-3 rounded-xl text-sm font-bold">
-                    <option value="">N/A</option>
-                    <option value="Running Condition">Running Condition</option>
-                    <option value="Towing Condition">Towing Condition</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Order Print / Reprint Date</label>
-                  <input type="date" name="orderPrintDate" value={editingRecord.orderPrintDate || ''} onChange={handleEditChange} className="w-full bg-slate-50 border p-3 rounded-xl text-sm font-semibold" />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Order Issued Date</label>
-                  <input type="date" name="orderIssuedDate" value={editingRecord.orderIssuedDate || ''} onChange={handleEditChange} className="w-full bg-slate-50 border p-3 rounded-xl text-sm font-semibold" />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Seizer Payment Release Date</label>
-                  <input type="date" name="seizerPaymentReleaseDate" value={editingRecord.seizerPaymentReleaseDate || ''} onChange={handleEditChange} className="w-full bg-slate-50 border p-3 rounded-xl text-sm font-semibold" />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Reprocess Request (Done Or Pending)</label>
-                  <select name="reprocessRequest" value={editingRecord.reprocessRequest || 'Pending'} onChange={handleEditChange} className="w-full bg-slate-50 border p-3 rounded-xl text-sm font-bold">
-                    <option value="Pending">Pending</option>
-                    <option value="Done">Done</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">H Number</label>
-                  <input type="text" name="hNumber" value={editingRecord.hNumber || ''} onChange={handleEditChange} placeholder="e.g. H-1199" className="w-full bg-slate-50 border p-3 rounded-xl font-mono text-sm" />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Yard (Kurunegala / Offsite / Homagama)</label>
-                  <select name="yardLocation" value={(!editingRecord.seizedDate && (!editingRecord.handOverBy || editingRecord.handOverBy === 'N/A')) ? '0' : (editingRecord.yardLocation || 'Kurunegala Yard')} onChange={handleEditChange} disabled={!editingRecord.seizedDate && (!editingRecord.handOverBy || editingRecord.handOverBy === 'N/A')} className="w-full bg-slate-50 border p-3 rounded-xl text-sm font-bold disabled:opacity-60">
-                    <option value="0">0 - Not Seized / Not Handed Over</option>
-                    <option value="Kurunegala Yard">Kurunegala</option>
-                    <option value="Homagama Yard">Homagama</option>
-                    <option value="Offsite">Offsite</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Recovery Officer</label>
-                  <input type="text" name="recoveryOfficer" value={editingRecord.recoveryOfficer || ''} onChange={handleEditChange} placeholder="Officer Name" className="w-full bg-slate-50 border p-3 rounded-xl text-sm" />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Hand Over Branch (Manual / Pick)</label>
-                  <input 
-                    list="edit-branches-datalist" 
-                    name="handOverBranch" 
-                    value={editingRecord.handOverBranch || ''} 
-                    onChange={handleEditChange} 
-                    placeholder="Enter branch name..." 
-                    className="w-full bg-slate-50 border p-3 rounded-xl text-sm"
-                  />
-                  <datalist id="edit-branches-datalist">
-                    {BRANCHES_LIST.map((b, i) => <option key={i} value={b} />)}
-                  </datalist>
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Yard Date</label>
-                  <input type="date" name="yardDate" value={editingRecord.yardDate || ''} onChange={handleEditChange} className="w-full bg-slate-50 border p-3 rounded-xl text-sm font-semibold" />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Order Cancel Date</label>
-                  <input type="date" name="orderCancelDate" value={editingRecord.orderCancelDate || ''} onChange={handleEditChange} className="w-full bg-slate-50 border p-3 rounded-xl text-sm font-semibold" />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-slate-500 uppercase">Payment Amount (Rs.)</label>
-                  <input type="number" name="chargeAmount" value={editingRecord.chargeAmount || '0'} onChange={handleEditChange} className="w-full bg-slate-50 border p-3 rounded-xl font-mono text-[#991b1b] font-bold" />
+            <div className="space-y-6">
+              {/* Section 1: Core Fields */}
+              <div>
+                <h4 className="text-xs font-bold text-slate-500 mb-3">Core Entry Details</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Contract No</label>
+                    <input type="text" name="contractNo" value={editingRecord.contractNo || ''} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-mono font-bold uppercase" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Vehicle No</label>
+                    <input type="text" name="vehicleNo" value={editingRecord.vehicleNo || ''} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-mono font-bold uppercase" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Client Name</label>
+                    <input type="text" name="clientName" value={editingRecord.clientName || ''} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Serial No</label>
+                    <input type="text" name="serialNo" value={editingRecord.serialNo || ''} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-mono" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Vehicle Category</label>
+                    <select name="vehicleType" value={editingRecord.vehicleType || 'Motorcycle'} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-semibold">
+                      <option>Motorcycle</option>
+                      <option>Three-wheeler</option>
+                      <option>Car</option>
+                      <option>Lorry</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Action Type</label>
+                    <select name="actionType" value={editingRecord.actionType || 'Seized'} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-semibold">
+                      <option value="Order Issued">Order Issued</option>
+                      <option value="Seized">Seized</option>
+                      <option value="Handover">Handover</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Seizer Name</label>
+                    <select value={editingRecord.seizerName || ''} onChange={(e) => handleEditSeizerSelect(e.target.value)} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-semibold">
+                      <option value="">Select Seizer</option>
+                      {safeSeizers.map(s => <option key={s.id} value={s.name}>{s.name} ({s.nic})</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Seized Date</label>
+                    <input type="date" name="seizedDate" value={editingRecord.seizedDate || ''} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-mono" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Hand Over Date</label>
+                    <input type="date" name="handOverDate" value={editingRecord.handOverDate || ''} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-mono" />
+                  </div>
                 </div>
               </div>
 
-              {/* Clean labels without '(Checkbox)' */}
-              <div className="grid grid-cols-2 gap-4 pt-2">
-                <label className="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border cursor-pointer">
-                  <input type="checkbox" name="seizerSpecialApprove" checked={Boolean(editingRecord.seizerSpecialApprove)} onChange={handleEditChange} className="w-4 h-4 accent-[#991b1b]" />
-                  <span className="text-xs font-bold text-slate-700">Seizer Payment: Special Approve</span>
+              {/* Section 2: Sub-Options & Yard */}
+              <div>
+                <h4 className="text-xs font-bold text-slate-500 mb-3">Order, Yard & Sub-Options</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Charge Type</label>
+                    <select name="chargeType" value={editingRecord.chargeType || 'Seizing Charge'} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-bold text-[#8B151B]">
+                      <option value="Transport Charge">Transport Charge (Handover)</option>
+                      <option value="Seizing Charge">Seizing Charge (Seized)</option>
+                      <option value="Transport / Seizing">Transport / Seizing</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Hand Over By</label>
+                    <select name="handOverBy" value={editingRecord.handOverBy || ''} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-semibold">
+                      <option value="">N/A / Not Yet Handed Over</option>
+                      <option value="Client">Client</option>
+                      <option value="3rd Party">3rd Party</option>
+                      <option value="Guarantor">Guarantor</option>
+                      <option value="Other Party">Other Party</option>
+                      <option value="Other">Other (Legacy)</option>
+                      <option value="Police">Police</option>
+                      <option value="Court">Court</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Vehicle Condition</label>
+                    <select name="vehicleCondition" value={editingRecord.vehicleCondition || ''} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-semibold">
+                      <option value="">N/A</option>
+                      <option value="Running Condition">Running Condition</option>
+                      <option value="Towing Condition">Towing Condition</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Release Type</label>
+                    <select name="releaseType" value={editingRecord.releaseType || ''} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-semibold">
+                      <option value="">None</option>
+                      <option value="Mortgage Release">Mortgage Release</option>
+                      <option value="Garage Release">Garage Release</option>
+                      <option value="Court Release">Court Release</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Order Print Date</label>
+                    <input type="date" name="orderPrintDate" value={editingRecord.orderPrintDate || ''} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-mono" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Order Issued Date</label>
+                    <input type="date" name="orderIssuedDate" value={editingRecord.orderIssuedDate || ''} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-mono" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Seizer Payment Release</label>
+                    <input type="date" name="seizerPaymentReleaseDate" value={editingRecord.seizerPaymentReleaseDate || ''} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-mono" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Reprocess Request</label>
+                    <select name="reprocessRequest" value={editingRecord.reprocessRequest || 'Pending'} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-semibold">
+                      <option value="Pending">Pending</option>
+                      <option value="Done">Done</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">H Number</label>
+                    <input type="text" name="hNumber" value={editingRecord.hNumber || ''} onChange={handleEditChange} placeholder="e.g. H-1199" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-xs" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Yard Location</label>
+                    <select
+                      name="yardLocation"
+                      value={(!editingRecord.seizedDate && (!editingRecord.handOverBy || editingRecord.handOverBy === 'N/A')) ? '0' : (editingRecord.yardLocation || 'Kurunegala Yard')}
+                      onChange={handleEditChange}
+                      disabled={!editingRecord.seizedDate && (!editingRecord.handOverBy || editingRecord.handOverBy === 'N/A')}
+                      className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-semibold disabled:opacity-60"
+                    >
+                      <option value="0">0 - Not Seized / Not Handed Over</option>
+                      <option value="Kurunegala Yard">Kurunegala Yard</option>
+                      <option value="Homagama Yard">Homagama Yard</option>
+                      <option value="Offsite">Offsite</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Recovery Officer</label>
+                    <input type="text" name="recoveryOfficer" value={editingRecord.recoveryOfficer || ''} onChange={handleEditChange} placeholder="Officer Name" className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Hand Over Branch</label>
+                    <input list="edit-branches-datalist" name="handOverBranch" value={editingRecord.handOverBranch || ''} onChange={handleEditChange} placeholder="Branch name..." className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs" />
+                    <datalist id="edit-branches-datalist">
+                      {BRANCHES_LIST.map((b, i) => <option key={i} value={b} />)}
+                    </datalist>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Yard Date</label>
+                    <input type="date" name="yardDate" value={editingRecord.yardDate || ''} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-mono" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Order Cancel Date</label>
+                    <input type="date" name="orderCancelDate" value={editingRecord.orderCancelDate || ''} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-mono" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Payment Amount (Rs.)</label>
+                    <input type="number" name="chargeAmount" value={editingRecord.chargeAmount || '0'} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-[#8B151B] font-bold text-xs" />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Client Paid</label>
+                    <select name="clientPaid" value={editingRecord.clientPaid || 'No'} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-semibold">
+                      <option value="No">No</option>
+                      <option value="Yes">Yes</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Seizer Payment Status</label>
+                    <select name="seizerPaymentStatus" value={editingRecord.seizerPaymentStatus || 'Pending'} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-semibold">
+                      <option value="Pending">Pending</option>
+                      <option value="Completed">Completed</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-slate-600 block mb-1">Record Status</label>
+                    <select name="status" value={editingRecord.status || 'ACTIVE'} onChange={handleEditChange} className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-xs font-semibold">
+                      <option value="ACTIVE">ACTIVE</option>
+                      <option value="EXPIRED">EXPIRED</option>
+                      <option value="CANCELED">CANCELED</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Documents Checklist */}
+              <div>
+                <h4 className="text-xs font-bold text-slate-500 mb-2">Attached Documents</h4>
+                <div className="flex flex-wrap gap-2">
+                  {DOC_OPTIONS.map(([, label]) => {
+                    const checked = parseDocsList(editingRecord.docs).has(label);
+                    return (
+                      <label key={label} className="flex items-center gap-2 px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer text-xs font-semibold text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => handleEditDocToggle(label, e.target.checked)}
+                          className="w-4 h-4 accent-[#8B151B]"
+                        />
+                        {label}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Approval Toggles */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <label className="flex items-center gap-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+                  <input type="checkbox" name="seizerSpecialApprove" checked={Boolean(editingRecord.seizerSpecialApprove)} onChange={handleEditChange} className="w-4 h-4 accent-[#8B151B]" />
+                  <span className="text-xs font-semibold text-slate-700">Seizer Payment: Special Approve</span>
                 </label>
-                <label className="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border cursor-pointer">
-                  <input type="checkbox" name="informToSeizer" checked={Boolean(editingRecord.informToSeizer)} onChange={handleEditChange} className="w-4 h-4 accent-[#991b1b]" />
-                  <span className="text-xs font-bold text-slate-700">Inform to Seizer</span>
+                <label className="flex items-center gap-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+                  <input type="checkbox" name="informToSeizer" checked={Boolean(editingRecord.informToSeizer)} onChange={handleEditChange} className="w-4 h-4 accent-[#8B151B]" />
+                  <span className="text-xs font-semibold text-slate-700">Inform to Seizer</span>
                 </label>
-                <label className="flex items-center gap-2 p-3 bg-rose-50 border border-rose-100 rounded-xl cursor-pointer col-span-2">
-                  <input type="checkbox" name="specialTerminationCase" checked={Boolean(editingRecord.specialTerminationCase)} onChange={handleEditChange} className="w-4 h-4 accent-rose-600" />
-                  <span className="text-xs font-bold text-rose-700">Special Termination Letter Case: Inform to Mr.Athula Or Mr.Indika</span>
+                <label className="flex items-center gap-2.5 p-3 bg-rose-50 border border-rose-200 rounded-xl cursor-pointer sm:col-span-2">
+                  <input type="checkbox" name="specialTerminationCase" checked={Boolean(editingRecord.specialTerminationCase)} onChange={handleEditChange} className="w-4 h-4 accent-rose-700" />
+                  <span className="text-xs font-semibold text-rose-800">Special Termination Letter Case: Inform Mr. Athula or Mr. Indika</span>
                 </label>
               </div>
 
-              <div className="flex gap-4 pt-4 border-t">
-                <button onClick={() => setEditingRecord(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 font-bold rounded-xl text-sm">Cancel</button>
-                <button onClick={saveUpdatedRecord} className="flex-1 py-3 bg-[#991b1b] hover:bg-[#7f1d1d] text-white font-bold rounded-xl text-sm shadow-lg transition-all">Save Sub-Options</button>
+              <div className="flex gap-3 pt-4 border-t border-slate-200">
+                <button type="button" onClick={() => setEditingRecord(null)} className="flex-1 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm">
+                  Cancel
+                </button>
+                <button type="button" onClick={saveUpdatedRecord} className="flex-1 py-3 bg-[#8B151B] hover:bg-[#700f14] text-white font-semibold rounded-xl text-sm transition-colors">
+                  Save Changes
+                </button>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* EDIT SEIZER MODAL - Upload Photo & Passbook for existing Seizer */}
+      {/* EDIT SEIZER MODAL */}
       {editingSeizer && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full overflow-y-auto shadow-2xl border border-slate-100 p-8">
-            <div className="flex justify-between items-center mb-6 pb-4 border-b">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 p-6">
+            <div className="flex justify-between items-center mb-5 pb-4 border-b border-slate-200">
               <div>
-                <h3 className="text-xl font-bold text-slate-800">Update Seizer Documents</h3>
-                <p className="text-xs text-slate-400 font-medium">Seizer: {editingSeizer.name} ({editingSeizer.nic})</p>
+                <h3 className="text-lg font-bold text-slate-900">Edit Seizer & Documents</h3>
+                <p className="text-xs text-slate-500 font-mono">{editingSeizer.name} · {editingSeizer.nic}</p>
               </div>
-              <button onClick={() => setEditingSeizer(null)} className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
-                <Icon name="close" className="w-4 h-4" />
+              <button onClick={() => setEditingSeizer(null)} className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600">
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={saveUpdatedSeizer} className="space-y-4">
-              <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">Bank Account Number *</label>
-                <input 
-                  type="text" 
-                  value={editingSeizer.accountNo || ''} 
-                  onChange={(e) => setEditingSeizer({ ...editingSeizer, accountNo: e.target.value })} 
-                  className="w-full bg-slate-50 border p-3 rounded-xl font-mono text-sm" 
-                  required 
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-slate-600 block mb-1">Seizer Name *</label>
+                  <input
+                    type="text"
+                    value={editingSeizer.name || ''}
+                    onChange={(e) => setEditingSeizer({ ...editingSeizer, name: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm font-medium"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-600 block mb-1">NIC *</label>
+                  <input
+                    type="text"
+                    value={editingSeizer.nic || ''}
+                    onChange={(e) => setEditingSeizer({ ...editingSeizer, nic: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-sm"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-slate-600 block mb-1">Bank Account Number *</label>
+                  <input
+                    type="text"
+                    value={editingSeizer.accountNo || ''}
+                    onChange={(e) => setEditingSeizer({ ...editingSeizer, accountNo: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-sm"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-600 block mb-1">Contact Phone</label>
+                  <input
+                    type="text"
+                    value={editingSeizer.phone || ''}
+                    onChange={(e) => setEditingSeizer({ ...editingSeizer, phone: e.target.value })}
+                    className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl font-mono text-sm"
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">Contact Phone</label>
-                <input 
-                  type="text" 
-                  value={editingSeizer.phone || ''} 
-                  onChange={(e) => setEditingSeizer({ ...editingSeizer, phone: e.target.value })} 
-                  className="w-full bg-slate-50 border p-3 rounded-xl text-sm" 
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">Upload Bank Passbook Image</label>
+                <label className="text-xs font-semibold text-slate-600 block mb-1.5">Bank Passbook Image</label>
                 {editingSeizer.passbookImg && (
-                  <div className="mb-2">
-                    <img src={editingSeizer.passbookImg} alt="Passbook" className="h-20 w-auto rounded-lg border object-contain bg-slate-50 p-1" />
+                  <div className="mb-2 flex items-center gap-3 p-2 bg-slate-50 rounded-xl border border-slate-200">
+                    <img
+                      src={editingSeizer.passbookImg}
+                      alt="Passbook"
+                      onClick={() => setPreviewImage({ src: editingSeizer.passbookImg, title: `${editingSeizer.name} — Bank Passbook` })}
+                      className="h-16 w-24 rounded-lg border border-slate-200 object-cover cursor-pointer"
+                    />
+                    <div className="flex-1 text-xs text-slate-600">Click thumbnail to enlarge</div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingSeizer({ ...editingSeizer, passbookImg: '' });
+                        if (editPassbookInputRef.current) editPassbookInputRef.current.value = '';
+                      }}
+                      className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
                 )}
-                <input 
-                  type="file" 
-                  accept="image/*" 
-                  onChange={(e) => handleFileUploadAsBase64(e, 'passbookImg', true)} 
-                  className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-red-50 file:text-[#991b1b]" 
+                <input
+                  ref={editPassbookInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleFileUploadAsBase64(e, 'passbookImg', true)}
+                  className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-rose-50 file:text-[#8B151B]"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-bold text-slate-500 uppercase">Upload Seizer Photo</label>
+                <label className="text-xs font-semibold text-slate-600 block mb-1.5">Seizer Photo</label>
                 {editingSeizer.photo && (
-                  <div className="mb-2">
-                    <img src={editingSeizer.photo} alt="Photo" className="h-20 w-auto rounded-lg border object-cover" />
+                  <div className="mb-2 flex items-center gap-3 p-2 bg-slate-50 rounded-xl border border-slate-200">
+                    <img
+                      src={editingSeizer.photo}
+                      alt="Seizer"
+                      onClick={() => setPreviewImage({ src: editingSeizer.photo, title: `${editingSeizer.name} — Photo` })}
+                      className="h-16 w-16 rounded-lg border border-slate-200 object-cover cursor-pointer"
+                    />
+                    <div className="flex-1 text-xs text-slate-600">Click thumbnail to enlarge</div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingSeizer({ ...editingSeizer, photo: '' });
+                        if (editPhotoInputRef.current) editPhotoInputRef.current.value = '';
+                      }}
+                      className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
                   </div>
                 )}
-                <input 
-                  type="file" 
-                  accept="image/*" 
-                  onChange={(e) => handleFileUploadAsBase64(e, 'photo', true)} 
-                  className="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-red-50 file:text-[#991b1b]" 
+                <input
+                  ref={editPhotoInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleFileUploadAsBase64(e, 'photo', true)}
+                  className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-rose-50 file:text-[#8B151B]"
                 />
               </div>
 
-              <div className="flex gap-4 pt-4 border-t">
-                <button type="button" onClick={() => setEditingSeizer(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 font-bold rounded-xl text-sm">Cancel</button>
-                <button type="submit" className="flex-1 py-3 bg-[#991b1b] text-white font-bold rounded-xl text-sm shadow-lg hover:bg-[#7f1d1d] transition-all">Save Documents</button>
+              <div className="flex gap-3 pt-4 border-t border-slate-200">
+                <button type="button" onClick={() => setEditingSeizer(null)} className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm">
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={Boolean(uploadingField)}
+                  className="flex-1 py-2.5 bg-[#8B151B] hover:bg-[#700f14] disabled:opacity-60 text-white font-semibold rounded-xl text-sm transition-colors"
+                >
+                  {uploadingField ? 'Processing Image...' : 'Save Documents'}
+                </button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      {/* Admin Login Modal */}
+      {/* IMAGE LIGHTBOX MODAL */}
+      {previewImage && (
+        <div
+          className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+          onClick={() => setPreviewImage(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <span className="text-sm font-bold text-slate-900">{previewImage.title}</span>
+              <button
+                onClick={() => setPreviewImage(null)}
+                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 bg-slate-100 flex items-center justify-center max-h-[75vh]">
+              <img src={previewImage.src} alt={previewImage.title} className="max-h-[70vh] w-auto object-contain rounded-lg" />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ADMIN LOGIN MODAL */}
       {showLogin && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center z-50">
-          <div className="bg-white p-8 rounded-3xl w-96 shadow-2xl">
-            <h3 className="text-xl font-bold mb-4">Admin Authentication</h3>
-            <form onSubmit={handleLogin} className="space-y-4">
-              <input type="text" placeholder="Username (Admin)" value={loginCreds.user} onChange={e => setLoginCreds({...loginCreds, user: e.target.value})} className="w-full bg-slate-50 border p-3 rounded-xl font-semibold" required />
-              <input type="password" placeholder="Password (901001)" value={loginCreds.pass} onChange={e => setLoginCreds({...loginCreds, pass: e.target.value})} className="w-full bg-slate-50 border p-3 rounded-xl font-semibold" required />
-              <div className="flex gap-2">
-                <button type="button" onClick={() => setShowLogin(false)} className="flex-1 py-3 bg-slate-100 rounded-xl font-bold">Cancel</button>
-                <button type="submit" className="flex-1 py-3 bg-[#991b1b] text-white rounded-xl font-bold">Login</button>
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white p-6 rounded-2xl w-full max-w-sm shadow-2xl border border-slate-200">
+            <h3 className="text-lg font-bold text-slate-900 mb-1">Admin Authentication</h3>
+            <p className="text-xs text-slate-500 mb-4">Sign in to access delete actions and system resets.</p>
+            <form onSubmit={handleLogin} className="space-y-3">
+              <input
+                type="text"
+                placeholder="Username (Admin)"
+                value={loginCreds.user}
+                onChange={e => setLoginCreds({ ...loginCreds, user: e.target.value })}
+                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm font-medium focus:outline-none focus:border-[#8B151B]"
+                required
+              />
+              <input
+                type="password"
+                placeholder="Password"
+                value={loginCreds.pass}
+                onChange={e => setLoginCreds({ ...loginCreds, pass: e.target.value })}
+                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm font-medium focus:outline-none focus:border-[#8B151B]"
+                required
+              />
+              <div className="flex gap-2 pt-2">
+                <button type="button" onClick={() => setShowLogin(false)} className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-semibold">
+                  Cancel
+                </button>
+                <button type="submit" className="flex-1 py-2.5 bg-[#8B151B] hover:bg-[#700f14] text-white rounded-xl text-sm font-semibold">
+                  Login
+                </button>
               </div>
             </form>
           </div>
         </div>
       )}
 
+      {/* IN-APP CONFIRMATION / PASSWORD MODAL */}
+      {confirmModal && (
+        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-white p-6 rounded-2xl w-full max-w-md shadow-2xl border border-slate-200">
+            <h3 className="text-lg font-bold text-slate-900 mb-2">{confirmModal.title}</h3>
+            <p className="text-xs text-slate-600 leading-relaxed mb-4">{confirmModal.message}</p>
+            {confirmModal.requirePassword && (
+              <input
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Enter Admin Password (901001)"
+                className="w-full bg-slate-50 border border-slate-200 p-2.5 rounded-xl text-sm mb-4 focus:outline-none focus:border-[#8B151B]"
+              />
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmModal(null)}
+                className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => confirmModal.onConfirm(confirmPassword)}
+                className={`flex-1 py-2.5 text-white rounded-xl text-xs font-semibold ${
+                  confirmModal.danger ? 'bg-[#8B151B] hover:bg-[#700f14]' : 'bg-amber-600 hover:bg-amber-700'
+                }`}
+              >
+                {confirmModal.confirmLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* NON-BLOCKING TOAST STACK */}
+      <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0">
+        {toasts.map(toast => (
+          <div
+            key={toast.id}
+            className={`pointer-events-auto flex items-center justify-between gap-3 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold ${
+              toast.type === 'error'
+                ? 'bg-rose-950 text-rose-50 border-rose-800'
+                : toast.type === 'info'
+                  ? 'bg-slate-900 text-slate-50 border-slate-700'
+                  : 'bg-emerald-950 text-emerald-50 border-emerald-800'
+            }`}
+          >
+            <span>{toast.message}</span>
+            <button
+              onClick={() => setToasts(prev => prev.filter(t => t.id !== toast.id))}
+              className="opacity-70 hover:opacity-100 shrink-0"
+              aria-label="Dismiss notification"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {/* GEMINI YARD ASSISTANT DRAWER & LAUNCHER */}
+      {!chatOpen && (
+        <button
+          type="button"
+          onClick={() => setChatOpen(true)}
+          aria-label="Open Yard Assistant"
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-[#8B151B] hover:bg-[#700f14] text-white text-xs font-semibold shadow-lg transition-colors"
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span className="hidden sm:inline">Ask Yard Assistant</span>
+        </button>
+      )}
+
+      <YardChatbot
+        isOpen={chatOpen}
+        onClose={() => setChatOpen(false)}
+        yardSummary={yardSummary}
+      />
     </div>
   );
 }

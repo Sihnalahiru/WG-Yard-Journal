@@ -1,0 +1,8 @@
+{
+  "name": "WG - Yard Journal",
+  "description": "Commercial Credit vehicle recovery, yard tracking, seizer registry, and AI operations assistant console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
