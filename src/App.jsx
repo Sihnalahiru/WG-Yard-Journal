@@ -27,6 +27,7 @@ import {
   FileText,
   ChevronRight,
   ChevronLeft,
+  ChevronDown,
   ArrowUpDown,
   Image as ImageIcon,
   Phone,
@@ -38,6 +39,7 @@ import {
 } from 'lucide-react';
 import YardChatbot from './components/YardChatbot.jsx';
 import DashboardVisualizations from './components/DashboardVisualizations.jsx';
+import { exportJournalCSV, exportJournalPDF } from './utils/reportExport.js';
 import yardOperationsHero from './assets/images/yard_operations_hero_1795669797040.jpg';
 import vehicleIntakeInspect from './assets/images/vehicle_intake_inspect_1795669797766.jpg';
 import yardFileDispatch from './assets/images/yard_file_dispatch_1795669797958.jpg';
@@ -190,6 +192,7 @@ function MainApp() {
   const photoInputRef = useRef(null);
   const editPassbookInputRef = useRef(null);
   const editPhotoInputRef = useRef(null);
+  const exportMenuRef = useRef(null);
 
   const isHydratedRef = useRef(false);
 
@@ -210,6 +213,27 @@ function MainApp() {
   // Image Lightbox Preview Modal (for viewing Seizer Photos & Passbooks)
   const [previewImage, setPreviewImage] = useState(null);
   const [chatOpen, setChatOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const handleClickOutside = (event) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target)) {
+        setExportMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [exportMenuOpen]);
 
   // Safe Initial Synchronous State from localStorage
   const [data, setData] = useState(() => {
@@ -671,21 +695,55 @@ function MainApp() {
     showToast(`Yard dispatch recorded for ${newDispatch.contractNo}.`, 'success');
   };
 
-  const exportToExcel = () => {
-    let csvContent = "\uFEFFContract No,Client Name,Vehicle No,Serial No,Seizer Name,Seizer ID,Action Type,Charge Type,Order Print Date,Order Issued Date,Seized Date,Status,Seizer Payment,Payment Release Date,Hand Over By,Hand Over Date,Release Type,Reprocess Request,H Number,Yard Location,Recovery Officer,Hand Over Branch,Order Cancel Date,Yard Date,Charge Amount,Client Paid,Seizer Payment Status,Docs\n";
-    (data || []).forEach(r => {
-      csvContent += `"${r.contractNo || ''}","${r.clientName || ''}","${r.vehicleNo || ''}","${r.serialNo || ''}","${r.seizerName || ''}","${r.seizerID || ''}","${r.actionType || ''}","${r.chargeType || ''}","${r.orderPrintDate || ''}","${r.orderIssuedDate || ''}","${r.seizedDate || ''}","${r.status || ''}","${r.seizerSpecialApprove ? 'Special Approved' : 'Normal'}","${r.seizerPaymentReleaseDate || ''}","${r.handOverBy || ''}","${r.handOverDate || ''}","${r.releaseType || ''}","${r.reprocessRequest || ''}","${r.hNumber || ''}","${r.yardLocation || ''}","${r.recoveryOfficer || ''}","${r.handOverBranch || ''}","${r.orderCancelDate || ''}","${r.yardDate || ''}","${r.chargeAmount || 0}","${r.clientPaid || 'No'}","${r.seizerPaymentStatus || ''}","${r.docs || ''}"\n`;
-    });
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `WG_Yard_Journal_Full_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-    showToast('Exported journal records to CSV.', 'success');
+  const getActiveFilterSummary = () => {
+    const parts = [];
+    if (filterTab && filterTab !== 'all') parts.push(`Tab: ${filterTab}`);
+    if (vehicleFilter && vehicleFilter !== 'all') parts.push(`Category: ${vehicleFilter}`);
+    if (searchTerm && searchTerm.trim()) parts.push(`Search: "${searchTerm.trim()}"`);
+    if (sortBy && sortBy !== 'default') parts.push(`Sort: ${sortBy}`);
+    return parts.length > 0 ? parts.join(' · ') : 'All Records';
+  };
+
+  const handleExportCSV = (scope = 'current') => {
+    const targetRecords = scope === 'all' ? safeData : filteredData;
+    const scopeLabel = scope === 'all' ? 'Full_Journal' : 'Current_View';
+    setExportMenuOpen(false);
+
+    if (!targetRecords || targetRecords.length === 0) {
+      showToast('No records available to export in the current view.', 'error');
+      return;
+    }
+
+    const result = exportJournalCSV(targetRecords, { scopeLabel });
+    if (result.ok) {
+      showToast(`Exported ${result.count} record(s) to CSV.`, 'success');
+    }
+  };
+
+  const handleExportPDF = (scope = 'current') => {
+    const targetRecords = scope === 'all' ? safeData : filteredData;
+    const isFilteredView = filteredData.length !== safeData.length;
+    const scopeLabel = scope === 'all' || !isFilteredView ? 'Full_Journal' : 'Filtered_View';
+    const filterSummary = scope === 'all' ? 'All Records' : getActiveFilterSummary();
+    setExportMenuOpen(false);
+
+    if (!targetRecords || targetRecords.length === 0) {
+      showToast('No records available to export in the current view.', 'error');
+      return;
+    }
+
+    try {
+      const result = exportJournalPDF(targetRecords, {
+        scopeLabel: scopeLabel.replace('_', ' '),
+        filterSummary
+      });
+      if (result.ok) {
+        showToast(`Downloaded PDF report with ${result.count} record(s).`, 'success');
+      }
+    } catch (err) {
+      console.error('PDF export error:', err);
+      showToast('Failed to generate PDF report.', 'error');
+    }
   };
 
   const exportFullBackup = () => {
@@ -1003,7 +1061,7 @@ function MainApp() {
       {/* Mobile Sidebar Backdrop */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs z-30 lg:hidden"
+          className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm z-30 lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
@@ -1159,13 +1217,90 @@ function MainApp() {
               <Upload className="w-3.5 h-3.5 text-emerald-600" />
               VLOOKUP CSV
             </button>
-            <button
-              onClick={exportToExcel}
-              className="inline-flex items-center gap-2 px-3.5 py-2 bg-white text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
-            >
-              <Download className="w-3.5 h-3.5 text-[#8B151B]" />
-              Export CSV
-            </button>
+            <div className="relative" ref={exportMenuRef}>
+              <button
+                type="button"
+                onClick={() => setExportMenuOpen(prev => !prev)}
+                aria-expanded={exportMenuOpen}
+                aria-haspopup="menu"
+                className="inline-flex items-center gap-2 px-3.5 py-2 bg-white text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Download className="w-3.5 h-3.5 text-[#8B151B]" />
+                <span>Export Report</span>
+                <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${exportMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {exportMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 mt-2 w-64 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-40"
+                >
+                  {filteredData.length !== safeData.length ? (
+                    <>
+                      <div className="px-3.5 py-1.5 text-[11px] font-semibold text-slate-400 tabular-nums">
+                        Current View ({filteredData.length} records)
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleExportPDF('current')}
+                        className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#8B151B] flex items-center justify-between transition-colors"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <FileText className="w-3.5 h-3.5 text-[#8B151B]" />
+                          Export Current as PDF
+                        </span>
+                        <span className="text-[11px] font-mono text-slate-400">.pdf</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleExportCSV('current')}
+                        className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#8B151B] flex items-center justify-between transition-colors"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Download className="w-3.5 h-3.5 text-emerald-600" />
+                          Export Current as CSV
+                        </span>
+                        <span className="text-[11px] font-mono text-slate-400">.csv</span>
+                      </button>
+                      <div className="my-1 border-t border-slate-100" />
+                      <div className="px-3.5 py-1.5 text-[11px] font-semibold text-slate-400 tabular-nums">
+                        Full Ledger ({safeData.length} records)
+                      </div>
+                    </>
+                  ) : (
+                    <div className="px-3.5 py-1.5 text-[11px] font-semibold text-slate-400 tabular-nums">
+                      Yard Journal ({safeData.length} records)
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleExportPDF('all')}
+                    className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#8B151B] flex items-center justify-between transition-colors"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <FileText className="w-3.5 h-3.5 text-[#8B151B]" />
+                      {filteredData.length !== safeData.length ? 'Export Full Ledger as PDF' : 'Export as PDF Report'}
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-400">.pdf</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => handleExportCSV('all')}
+                    className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#8B151B] flex items-center justify-between transition-colors"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Download className="w-3.5 h-3.5 text-emerald-600" />
+                      {filteredData.length !== safeData.length ? 'Export Full Ledger as CSV' : 'Export as CSV File'}
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-400">.csv</span>
+                  </button>
+                </div>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => setChatOpen(true)}
@@ -1524,9 +1659,31 @@ function MainApp() {
                       Select any row to inspect full details or edit sub-options
                     </p>
                   </div>
-                  <div className="text-xs text-slate-500 font-medium tabular-nums">
-                    Showing <strong className="text-slate-900 font-mono">{filteredData.length}</strong> of{' '}
-                    <span className="font-mono">{safeData.length}</span> entries
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="text-xs text-slate-500 font-medium tabular-nums">
+                      Showing <strong className="text-slate-900 font-mono">{filteredData.length}</strong> of{' '}
+                      <span className="font-mono">{safeData.length}</span> entries
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleExportPDF('current')}
+                        disabled={filteredData.length === 0}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#8B151B] text-white rounded-lg text-xs font-semibold hover:bg-[#700f14] disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+                      >
+                        <FileText className="w-3.5 h-3.5" />
+                        Export PDF
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleExportCSV('current')}
+                        disabled={filteredData.length === 0}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold hover:bg-slate-200 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+                      >
+                        <Download className="w-3.5 h-3.5 text-emerald-700" />
+                        Export CSV
+                      </button>
+                    </div>
                   </div>
                 </div>
 
